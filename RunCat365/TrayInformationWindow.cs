@@ -28,7 +28,7 @@ namespace RunCat365;
 
 internal sealed class TrayInformationWindow : XamlWindow
 {
-    private readonly TextBlock systemInfo;
+    private readonly Grid systemInfoCards = new();
     private readonly List<Action> refreshSettings = [];
     private readonly Dictionary<string, UIElement> pages = [];
     private readonly Dictionary<string, XamlButton> navigationButtons = [];
@@ -41,14 +41,8 @@ internal sealed class TrayInformationWindow : XamlWindow
     {
         Title = $"{Strings.Menu_Information} - {Strings.Menu_Settings} - {FormsApplication.ProductName}";
         SystemBackdrop = new MicaBackdrop();
-        systemInfo = new TextBlock
-        {
-            Text = initialSystemInfo,
-            TextWrapping = TextWrapping.Wrap,
-            IsTextSelectionEnabled = true,
-        };
-
-        pages["info"] = CreatePage(Strings.Menu_Information, systemInfo);
+        RefreshSystemInfo(initialSystemInfo);
+        pages["info"] = CreatePage(Strings.Menu_Information, systemInfoCards);
         pages["settings"] = CreateSettingsPage(settings);
         pages["about"] = CreateAboutPage(openProjectPage);
 
@@ -231,7 +225,98 @@ internal sealed class TrayInformationWindow : XamlWindow
         }
     }
 
-    internal void SetSystemInfo(string text) => systemInfo.Text = text;
+    internal void SetSystemInfo(string text) => RefreshSystemInfo(text);
+
+    private void RefreshSystemInfo(string text)
+    {
+        var labels = new[]
+        {
+            Strings.SystemInfo_CPU,
+            Strings.SystemInfo_GPU,
+            Strings.SystemInfo_Memory,
+            Strings.SystemInfo_Temperature,
+            Strings.SystemInfo_Storage,
+            Strings.SystemInfo_Network,
+        };
+        var sections = new List<(string Title, string Summary, List<string> Details)>();
+        List<string>? currentDetails = null;
+
+        foreach (var line in text.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var normalizedLine = line.TrimEnd('\r');
+            var label = labels.FirstOrDefault(candidate => normalizedLine.StartsWith($"{candidate}:", StringComparison.Ordinal));
+            if (label is not null)
+            {
+                var summary = normalizedLine[(label.Length + 1)..].Trim();
+                currentDetails = [];
+                sections.Add((label, summary, currentDetails));
+            }
+            else if (currentDetails is not null)
+            {
+                currentDetails.Add(StripTreePrefix(normalizedLine));
+            }
+        }
+
+        if (sections.Count == 0)
+        {
+            sections.Add((Strings.Menu_Information, string.Empty, text.Split('\n', StringSplitOptions.RemoveEmptyEntries).ToList()));
+        }
+
+        systemInfoCards.Children.Clear();
+        systemInfoCards.RowDefinitions.Clear();
+        systemInfoCards.ColumnDefinitions.Clear();
+        systemInfoCards.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        systemInfoCards.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        systemInfoCards.ColumnSpacing = 12;
+        systemInfoCards.RowSpacing = 12;
+
+        for (var i = 0; i < sections.Count; i++)
+        {
+            var (title, summary, details) = sections[i];
+            var content = new StackPanel { Margin = new Thickness(16), Spacing = 6 };
+            content.Children.Add(new TextBlock
+            {
+                Text = title,
+                FontSize = 14,
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            });
+            if (!string.IsNullOrWhiteSpace(summary))
+            {
+                content.Children.Add(new TextBlock
+                {
+                    Text = summary,
+                    FontSize = 24,
+                    FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                    TextWrapping = TextWrapping.Wrap,
+                });
+            }
+            foreach (var detail in details)
+            {
+                content.Children.Add(new TextBlock { Text = detail, TextWrapping = TextWrapping.Wrap });
+            }
+
+            var row = i / 2;
+            if (row >= systemInfoCards.RowDefinitions.Count)
+                systemInfoCards.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var card = new Border
+            {
+                Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0x20, 128, 128, 128)),
+                CornerRadius = new CornerRadius(8),
+                Child = content,
+            };
+            Grid.SetRow(card, row);
+            Grid.SetColumn(card, i % 2);
+            systemInfoCards.Children.Add(card);
+        }
+    }
+
+    private static string StripTreePrefix(string line)
+    {
+        var start = 0;
+        while (start < line.Length && (char.IsWhiteSpace(line[start]) || char.IsBetween(line[start], '\u2500', '\u257F')))
+            start++;
+        return line[start..].TrimStart();
+    }
 
     private void OnAppWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {

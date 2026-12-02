@@ -201,6 +201,7 @@ namespace RunCat365
                 exitMenu
             );
             contextMenuStrip.Renderer = new ContextMenuRenderer();
+            contextMenuStrip.Opened += (_, _) => KeepContextMenuInWorkingArea(contextMenuStrip);
 
             SetIcons(getSystemTheme(), getManualTheme(), getRunner());
 
@@ -224,6 +225,20 @@ namespace RunCat365
                 }
             };
 #endif
+        }
+
+        private static void KeepContextMenuInWorkingArea(ContextMenuStrip menu)
+        {
+            var bounds = menu.Bounds;
+            var workArea = Screen.FromPoint(Cursor.Position).WorkingArea;
+            if (bounds.Width > workArea.Width || bounds.Height > workArea.Height) return;
+
+            var x = Math.Clamp(bounds.Left, workArea.Left, workArea.Right - bounds.Width);
+            var y = Math.Clamp(bounds.Top, workArea.Top, workArea.Bottom - bounds.Height);
+            if (x != bounds.Left || y != bounds.Top)
+            {
+                menu.Location = new Point(x, y);
+            }
         }
 
 #if WINUI_TRAY_PROTOTYPE
