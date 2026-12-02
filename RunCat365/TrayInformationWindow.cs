@@ -16,11 +16,14 @@
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using RunCat365.Properties;
 using Windows.Graphics;
 using FormsApplication = System.Windows.Forms.Application;
 using XamlButton = Microsoft.UI.Xaml.Controls.Button;
 using XamlComboBox = Microsoft.UI.Xaml.Controls.ComboBox;
+using XamlNavigationView = Microsoft.UI.Xaml.Controls.NavigationView;
+using XamlNavigationViewItem = Microsoft.UI.Xaml.Controls.NavigationViewItem;
 using XamlWindow = Microsoft.UI.Xaml.Window;
 
 namespace RunCat365;
@@ -29,12 +32,14 @@ internal sealed class TrayInformationWindow : XamlWindow
 {
     private readonly TextBlock systemInfo;
     private readonly List<Action> refreshSettings = [];
+    private readonly Dictionary<string, UIElement> pages = [];
     private bool updatingSettings;
     private bool lifecycleAttached;
 
     internal TrayInformationWindow(ToolStripMenuItem[] settings, string initialSystemInfo, Action openProjectPage)
     {
         Title = $"{Strings.Menu_Information} - {Strings.Menu_Settings} - {FormsApplication.ProductName}";
+        SystemBackdrop = new MicaBackdrop();
         systemInfo = new TextBlock
         {
             Text = initialSystemInfo,
@@ -42,28 +47,49 @@ internal sealed class TrayInformationWindow : XamlWindow
             IsTextSelectionEnabled = true,
         };
 
-        var layout = new StackPanel { Padding = new Thickness(24), Spacing = 16 };
-        layout.Children.Add(new TextBlock { Text = Strings.Menu_Information, FontSize = 24 });
-        layout.Children.Add(systemInfo);
-        var projectPage = new XamlButton { Content = Strings.Menu_OpenProjectPage };
-        projectPage.Click += (sender, e) => openProjectPage();
-        layout.Children.Add(new TextBlock { Text = Strings.Menu_Settings, FontSize = 24 });
-        foreach (var setting in settings)
-        {
-            layout.Children.Add(setting.HasDropDownItems ? CreateChoices(setting) : CreateCheckBox(setting));
-        }
+        pages["info"] = CreatePage(Strings.Menu_Information, systemInfo);
+        pages["settings"] = CreateSettingsPage(settings);
+        pages["about"] = CreateAboutPage(openProjectPage);
 
-        layout.Children.Add(new TextBlock { Text = Strings.Menu_About, FontSize = 24 });
-        layout.Children.Add(new TextBlock { Text = $"{FormsApplication.ProductName} v{FormsApplication.ProductVersion}" });
-        layout.Children.Add(new TextBlock { Text = "Fork: PremiumCPST" });
-        layout.Children.Add(new TextBlock { Text = Strings.About_AIAssisted, TextWrapping = TextWrapping.Wrap });
-        layout.Children.Add(new HyperlinkButton
+        var informationItem = new XamlNavigationViewItem
         {
-            Content = $"{Strings.About_Upstream}: Takuto Nakamura / Studio Kyome",
-            NavigateUri = new Uri("https://github.com/runcat-dev/RunCat365"),
-        });
-        layout.Children.Add(projectPage);
-        Content = new ScrollViewer { Content = layout };
+            Content = Strings.Menu_Information,
+            Icon = new SymbolIcon(Symbol.Help),
+            Tag = "info",
+        };
+        var settingsItem = new XamlNavigationViewItem
+        {
+            Content = Strings.Menu_Settings,
+            Icon = new SymbolIcon(Symbol.Setting),
+            Tag = "settings",
+        };
+        var aboutItem = new XamlNavigationViewItem
+        {
+            Content = Strings.Menu_About,
+            Icon = new SymbolIcon(Symbol.Contact),
+            Tag = "about",
+        };
+        var navigation = new XamlNavigationView
+        {
+            PaneDisplayMode = NavigationViewPaneDisplayMode.Left,
+            IsBackButtonVisible = NavigationViewBackButtonVisible.Collapsed,
+            IsPaneToggleButtonVisible = false,
+            IsSettingsVisible = false,
+            Header = FormsApplication.ProductName,
+        };
+        navigation.MenuItems.Add(informationItem);
+        navigation.MenuItems.Add(settingsItem);
+        navigation.MenuItems.Add(aboutItem);
+        navigation.SelectedItem = informationItem;
+        navigation.SelectionChanged += (sender, args) =>
+        {
+            if (args.SelectedItemContainer?.Tag is string pageName && pages.TryGetValue(pageName, out var page))
+            {
+                navigation.Content = page;
+            }
+        };
+        navigation.Content = pages["info"];
+        Content = navigation;
 
 
         RefreshSettings();
@@ -72,7 +98,7 @@ internal sealed class TrayInformationWindow : XamlWindow
     internal void InitializeNativeWindowLifecycle()
     {
         if (lifecycleAttached) return;
-        AppWindow.Resize(new SizeInt32(480, 640));
+        AppWindow.Resize(new SizeInt32(900, 680));
         AppWindow.Closing += OnAppWindowClosing;
         lifecycleAttached = true;
     }
@@ -82,6 +108,59 @@ internal sealed class TrayInformationWindow : XamlWindow
         if (!AppWindow.IsVisible) AppWindow.Show();
         Activate();
     }
+
+    private static UIElement CreatePage(string title, UIElement content)
+    {
+        var layout = new StackPanel { Padding = new Thickness(28), Spacing = 16 };
+        layout.Children.Add(new TextBlock
+        {
+            Text = title,
+            FontSize = 28,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+        });
+        layout.Children.Add(content);
+        return new ScrollViewer { Content = layout };
+    }
+
+    private UIElement CreateSettingsPage(ToolStripMenuItem[] settings)
+    {
+        var layout = new StackPanel { Padding = new Thickness(28), Spacing = 10 };
+        layout.Children.Add(new TextBlock
+        {
+            Text = Strings.Menu_Settings,
+            FontSize = 28,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+        });
+        foreach (var setting in settings)
+        {
+            layout.Children.Add(setting.HasDropDownItems ? CreateChoices(setting) : CreateCheckBox(setting));
+        }
+        return new ScrollViewer { Content = layout };
+    }
+
+    private UIElement CreateAboutPage(Action openProjectPage)
+    {
+        var layout = new StackPanel { Padding = new Thickness(28), Spacing = 12 };
+        layout.Children.Add(new TextBlock
+        {
+            Text = Strings.Menu_About,
+            FontSize = 28,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+        });
+        layout.Children.Add(new TextBlock { Text = $"{FormsApplication.ProductName} v{FormsApplication.ProductVersion}" });
+        layout.Children.Add(new TextBlock { Text = "Fork: PremiumCPST" });
+        layout.Children.Add(new TextBlock { Text = Strings.About_AIAssisted, TextWrapping = TextWrapping.Wrap });
+        layout.Children.Add(new HyperlinkButton
+        {
+            Content = $"{Strings.About_Upstream}: Takuto Nakamura / Studio Kyome",
+            NavigateUri = new Uri("https://github.com/runcat-dev/RunCat365"),
+        });
+        var projectPage = new XamlButton { Content = Strings.Menu_OpenProjectPage };
+        projectPage.Click += (sender, e) => openProjectPage();
+        layout.Children.Add(projectPage);
+        return new ScrollViewer { Content = layout };
+    }
+
     private XamlComboBox CreateChoices(ToolStripMenuItem setting)
     {
         var options = setting.DropDownItems.OfType<ToolStripMenuItem>().ToArray();
