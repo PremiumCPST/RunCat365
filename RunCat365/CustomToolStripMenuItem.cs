@@ -24,19 +24,28 @@ namespace RunCat365
 
         internal CustomToolStripMenuItem() : base()
         {
-            Font = MenuFont;
+            InitializeMenuStyle();
         }
 
         internal CustomToolStripMenuItem(string? text) : base(text)
         {
-            Font = MenuFont;
+            InitializeMenuStyle();
         }
 
         private CustomToolStripMenuItem(string? text, Image? image, object? tag, bool isChecked, EventHandler? onClick) : base(text, image, onClick)
         {
             Tag = tag;
             Checked = isChecked;
+            InitializeMenuStyle();
+        }
+
+        private void InitializeMenuStyle()
+        {
             Font = MenuFont;
+            Padding = new Padding(10, 4, 10, 4);
+            DropDown.Padding = new Padding(4);
+            DropDown.HandleCreated += (_, _) =>
+                NativeMenuWindowStyler.ApplyRoundedMenuCorners(DropDown.Handle);
         }
 
         private readonly TextFormatFlags multiLineTextFlags =
@@ -65,7 +74,7 @@ namespace RunCat365
                 new Size(textRenderWidth, int.MaxValue),
                 Flags()
             );
-            var calculatedHeight = (int)Math.Ceiling(measuredSize.Height) + 4;
+            var calculatedHeight = (int)Math.Ceiling(measuredSize.Height) + Padding.Vertical + 2;
             var height = IsSingleLine() ? calculatedHeight : Math.Max(baseSize.Height, calculatedHeight);
             return new Size(baseSize.Width, height);
         }

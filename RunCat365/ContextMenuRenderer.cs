@@ -24,7 +24,8 @@ namespace RunCat365
 
         protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
         {
-            using var brush = new SolidBrush(SystemColors.Window);
+            NativeMenuWindowStyler.ApplyRoundedMenuCorners(e.ToolStrip.Handle);
+            using var brush = new SolidBrush(SystemColors.Menu);
             e.Graphics.FillRectangle(brush, e.AffectedBounds);
         }
 
