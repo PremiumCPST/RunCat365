@@ -21,7 +21,7 @@ namespace RunCat365
 {
     internal class ContextMenuManager : IDisposable
     {
-        private readonly CustomToolStripMenuItem systemInfoMenu = new();
+        private string systemInfoText = "-\n-\n-\n-\n-";
         private readonly NotifyIcon notifyIcon = new();
         private readonly List<Icon> icons = [];
         private readonly Lock iconLock = new();
@@ -56,9 +56,6 @@ namespace RunCat365
             Action onExit
         )
         {
-            systemInfoMenu.Text = "-\n-\n-\n-\n-";
-            systemInfoMenu.Enabled = false;
-
             var runnersMenu = new CustomToolStripMenuItem(Strings.Menu_Runner);
             runnersMenu.SetupSubMenusFromEnum<Runner>(
                 r => r.GetLocalizedString(),
@@ -194,8 +191,6 @@ namespace RunCat365
 
             var contextMenuStrip = new ContextMenuStrip(new Container());
             contextMenuStrip.Items.AddRange(
-                systemInfoMenu,
-                new ToolStripSeparator(),
                 runnersMenu,
                 customRunnersMenu,
                 new ToolStripSeparator(),
@@ -235,7 +230,7 @@ namespace RunCat365
         private void ShowOrActivateInformationWindow(ToolStripMenuItem[] settings, Action openProjectPage)
         {
             var createdWindow = informationWindow is null;
-            informationWindow ??= new TrayInformationWindow(settings, systemInfoMenu.Text ?? string.Empty, openProjectPage);
+            informationWindow ??= new TrayInformationWindow(settings, systemInfoText, openProjectPage);
             informationWindow.RefreshSettings();
             if (createdWindow)
             {
@@ -511,9 +506,9 @@ namespace RunCat365
             }
         }
 
-        internal void SetSystemInfoMenuText(string text)
+        internal void SetSystemInfoText(string text)
         {
-            systemInfoMenu.Text = text;
+            systemInfoText = text;
 #if WINUI_TRAY_PROTOTYPE
             informationWindow?.SetSystemInfo(text);
 #endif

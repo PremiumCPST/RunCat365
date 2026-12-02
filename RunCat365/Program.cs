@@ -359,7 +359,7 @@ namespace RunCat365
             {
                 systemInfoValues.AddRange(networkInfo.Value.GenerateIndicator());
             }
-            contextMenuManager.SetSystemInfoMenuText(string.Join("\n", [.. systemInfoValues]));
+            contextMenuManager.SetSystemInfoText(string.Join("\n", [.. systemInfoValues]));
 
             return CalculateInterval(cpuInfo, gpuInfo, memoryInfo);
         }
