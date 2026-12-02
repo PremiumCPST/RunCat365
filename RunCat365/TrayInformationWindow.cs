@@ -156,7 +156,7 @@ internal sealed class TrayInformationWindow : XamlWindow
         {
             Width = 3,
             Height = 20,
-            CornerRadius = new CornerRadius(2),
+            CornerRadius = new CornerRadius(4),
             HorizontalAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(4, 0, 0, 0),
@@ -281,7 +281,7 @@ internal sealed class TrayInformationWindow : XamlWindow
         Background = GetThemeBrush("CardBackgroundFillColorDefaultBrush", Windows.UI.Color.FromArgb(0x18, 128, 128, 128)),
         BorderBrush = GetThemeBrush("CardStrokeColorDefaultBrush", Windows.UI.Color.FromArgb(0x40, 128, 128, 128)),
         BorderThickness = new Thickness(1),
-        CornerRadius = new CornerRadius(8),
+        CornerRadius = new CornerRadius(4),
         Child = content,
     };
 
@@ -292,7 +292,7 @@ internal sealed class TrayInformationWindow : XamlWindow
 
     private static void ApplyNativeSurfaceStyle(Microsoft.UI.Xaml.Controls.Control control)
     {
-        control.CornerRadius = new CornerRadius(5);
+        control.CornerRadius = new CornerRadius(4);
         control.BorderThickness = new Thickness(1);
         if (TryGetThemeBrush("ControlFillColorDefaultBrush") is { } fill)
             control.Background = fill;
@@ -330,7 +330,7 @@ internal sealed class TrayInformationWindow : XamlWindow
             MinWidth = 32,
             MinHeight = 32,
             Padding = new Thickness(0),
-            CornerRadius = new CornerRadius(5),
+            CornerRadius = new CornerRadius(4),
             IsThreeState = false,
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(checkBox, setting.Text);

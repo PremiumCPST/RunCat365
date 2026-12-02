@@ -65,7 +65,7 @@ namespace RunCat365
                     (background.G * 84 + foreground.G * 16) / 100,
                     (background.B * 84 + foreground.B * 16) / 100
                 );
-                var radius = Math.Min(6, bounds.Height / 2);
+                var radius = Math.Min(4, bounds.Height / 2);
                 if (bounds.Width > 0 && radius > 0)
                 {
                     using var path = new GraphicsPath();

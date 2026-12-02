@@ -18,8 +18,8 @@ namespace RunCat365
 {
     internal static class NativeMenuWindowStyler
     {
-        private const uint DWMWA_WINDOW_CORNER_PREFERENCE = 33;
-        private const int DWMWCP_ROUNDSMALL = 3;
+        internal const uint WindowCornerPreferenceAttribute = 33;
+        internal const int RoundedMenuCornerPreference = 2;
 
         [DllImport("dwmapi.dll", PreserveSig = true)]
         private static extern int DwmSetWindowAttribute(
@@ -29,17 +29,20 @@ namespace RunCat365
             uint valueSize
         );
 
+        internal static bool ShouldApplyRoundedMenuCorners(IntPtr hwnd, bool supportsRoundedCorners) =>
+            hwnd != IntPtr.Zero && supportsRoundedCorners;
+
         internal static void ApplyRoundedMenuCorners(IntPtr hwnd)
         {
-            if (hwnd == IntPtr.Zero || !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+            if (!ShouldApplyRoundedMenuCorners(hwnd, OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000)))
             {
                 return;
             }
 
-            var preference = DWMWCP_ROUNDSMALL;
+            var preference = RoundedMenuCornerPreference;
             _ = DwmSetWindowAttribute(
                 hwnd,
-                DWMWA_WINDOW_CORNER_PREFERENCE,
+                WindowCornerPreferenceAttribute,
                 ref preference,
                 sizeof(int)
             );
