@@ -61,7 +61,8 @@ namespace RunCat365
         {
             ApplicationConfiguration.Initialize();
             Application.SetColorMode(SystemColorMode.System);
-            Application.Run(new RunCat365ApplicationContext());
+            using var context = new RunCat365ApplicationContext();
+            Application.Run(context);
         }
     }
 
@@ -81,6 +82,8 @@ namespace RunCat365
         private readonly ContextMenuManager contextMenuManager;
         private readonly FormsTimer fetchTimer;
         private readonly FormsTimer animateTimer;
+        private readonly SynchronizationContext uiContext;
+        private readonly Lock sampleLock = new();
         private Runner runner = Runner.Cat;
         private Theme manualTheme = Theme.System;
         private TemperatureUnit temperatureUnit = TemperatureUnit.System;
@@ -90,6 +93,7 @@ namespace RunCat365
         private string? customRunnerName;
         private int fetchCounter = 5;
         private bool isFetching;
+        private volatile bool closing;
 
         public RunCat365ApplicationContext()
         {
@@ -102,8 +106,6 @@ namespace RunCat365
             customRunnerName = string.IsNullOrEmpty(UserSettings.Default.CustomRunnerName)
                 ? null
                 : UserSettings.Default.CustomRunnerName;
-
-            SystemEvents.UserPreferenceChanged += new UserPreferenceChangedEventHandler(UserPreferenceChanged);
 
             cpuRepository = new CPURepository();
             gpuRepository = new GPURepository();
@@ -124,6 +126,7 @@ namespace RunCat365
                 name => ApplyCustomRunner(name),
                 deletedName => HandleCustomRunnerDeleted(deletedName),
                 () => GetSystemTheme(),
+                () => GetSystemTheme("AppsUseLightTheme"),
                 () => manualTheme,
                 t => ChangeManualTheme(t),
                 () => speedSource,
@@ -149,7 +152,6 @@ namespace RunCat365
                 Interval = ANIMATE_TIMER_DEFAULT_INTERVAL
             };
             animateTimer.Tick += new EventHandler(AnimationTick);
-            animateTimer.Start();
 
             fetchTimer = new FormsTimer
             {
@@ -158,17 +160,20 @@ namespace RunCat365
             fetchTimer.Tick += new EventHandler(FetchTick);
             fetchTimer.Start();
 
+            uiContext = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
+            SystemEvents.UserPreferenceChanged += UserPreferenceChanged;
+            WindowsMotion.Settings.AnimationsEnabledChanged += AnimationsEnabledChanged;
+            UpdateAnimation();
+
             ShowBalloonTipIfNeeded();
         }
 
-        private static Theme GetSystemTheme()
+        private static Theme GetSystemTheme(string valueName = "SystemUsesLightTheme")
         {
             var keyName = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
             using var rKey = Registry.CurrentUser.OpenSubKey(keyName);
             if (rKey is null) return Theme.Light;
-            var value = rKey.GetValue("SystemUsesLightTheme");
-            if (value is null) return Theme.Light;
-            return (int)value == 0 ? Theme.Dark : Theme.Light;
+            return rKey.GetValue(valueName) is 0 ? Theme.Dark : Theme.Light;
         }
 
         private bool IsSpeedSourceAvailable(SpeedSource speedSource)
@@ -207,16 +212,36 @@ namespace RunCat365
 
         private void UserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
         {
-            if (e.Category != UserPreferenceCategory.General) return;
-            var systemTheme = GetSystemTheme();
-            if (contextMenuManager.HasActiveCustomIcons)
+            if (closing || e.Category is not (UserPreferenceCategory.General or UserPreferenceCategory.Color or UserPreferenceCategory.VisualStyle)) return;
+            uiContext.Post(_ =>
             {
-                contextMenuManager.RecolorActiveCustomIcons(systemTheme, manualTheme);
-            }
-            else
+                if (closing) return;
+                var systemTheme = GetSystemTheme();
+                if (contextMenuManager.HasActiveCustomIcons)
+                {
+                    contextMenuManager.RecolorActiveCustomIcons(systemTheme, manualTheme);
+                }
+                else
+                {
+                    contextMenuManager.SetIcons(systemTheme, manualTheme, runner);
+                }
+                contextMenuManager.ApplyWindowTheme(manualTheme);
+            }, null);
+        }
+
+        private void AnimationsEnabledChanged(Windows.UI.ViewManagement.UISettings sender, object args)
+        {
+            if (closing) return;
+            uiContext.Post(_ =>
             {
-                contextMenuManager.SetIcons(systemTheme, manualTheme, runner);
-            }
+                if (!closing) UpdateAnimation();
+            }, null);
+        }
+
+        private void UpdateAnimation()
+        {
+            animateTimer.Enabled = WindowsMotion.AnimationsEnabled;
+            if (!animateTimer.Enabled) contextMenuManager.ResetFrame();
         }
 
         private static void OpenProjectPage()
@@ -274,6 +299,7 @@ namespace RunCat365
             manualTheme = t;
             UserSettings.Default.Theme = manualTheme.ToString();
             UserSettings.Default.Save();
+            contextMenuManager.ApplyWindowTheme(manualTheme);
         }
 
         private void ChangeTemperatureUnit(TemperatureUnit u)
@@ -366,25 +392,30 @@ namespace RunCat365
 
         private async void FetchTick(object? sender, EventArgs e)
         {
-            if (isFetching) return;
+            if (closing || isFetching) return;
             isFetching = true;
             try
             {
                 var updateGlobal = speedSource == SpeedSource.Global;
                 var doHeavySlice = await Task.Run(() =>
                 {
-                    cpuRepository.Update();
-                    gpuRepository.Update();
-                    fetchCounter += 1;
-                    var heavySlice = fetchCounter >= FETCH_COUNTER_SIZE;
-                    if (heavySlice || updateGlobal) memoryRepository.Update();
-                    if (!heavySlice) return false;
-                    fetchCounter = 0;
-                    temperatureRepository.Update();
-                    storageRepository.Update();
-                    networkRepository.Update();
-                    return true;
+                    lock (sampleLock)
+                    {
+                        if (closing) return false;
+                        cpuRepository.Update();
+                        gpuRepository.Update();
+                        fetchCounter += 1;
+                        var heavySlice = fetchCounter >= FETCH_COUNTER_SIZE;
+                        if (heavySlice || updateGlobal) memoryRepository.Update();
+                        if (!heavySlice) return false;
+                        fetchCounter = 0;
+                        temperatureRepository.Update();
+                        storageRepository.Update();
+                        networkRepository.Update();
+                        return true;
+                    }
                 });
+                if (closing) return;
 
                 if (updateGlobal && speedSource == SpeedSource.Global)
                 {
@@ -399,13 +430,12 @@ namespace RunCat365
                 var interval = doHeavySlice
                     ? FetchSystemInfo()
                     : CalculateInterval(default, null, default);
-                animateTimer.Stop();
                 animateTimer.Interval = interval;
-                animateTimer.Start();
             }
             catch (Exception exception)
             {
                 Console.WriteLine($"FetchTick failed: {exception.Message}");
+                if (!closing) contextMenuManager.SetSystemInfoUnavailable();
             }
             finally
             {
@@ -415,18 +445,23 @@ namespace RunCat365
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing)
+            if (disposing && !closing)
             {
+                closing = true;
                 SystemEvents.UserPreferenceChanged -= UserPreferenceChanged;
+                WindowsMotion.Settings.AnimationsEnabledChanged -= AnimationsEnabledChanged;
 
                 animateTimer?.Stop();
                 animateTimer?.Dispose();
                 fetchTimer?.Stop();
                 fetchTimer?.Dispose();
 
-                cpuRepository?.Close();
-                gpuRepository?.Close();
-                temperatureRepository?.Close();
+                lock (sampleLock)
+                {
+                    cpuRepository.Close();
+                    gpuRepository.Close();
+                    temperatureRepository.Close();
+                }
 
                 contextMenuManager?.HideNotifyIcon();
                 contextMenuManager?.Dispose();

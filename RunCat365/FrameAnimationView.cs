@@ -19,11 +19,9 @@ namespace RunCat365
 {
     internal sealed class FrameAnimationView : Control
     {
-        private readonly System.Threading.Timer timer;
+        private readonly System.Windows.Forms.Timer timer = new() { Interval = 100 };
         private IReadOnlyList<Bitmap> frames = [];
-        private int currentFrame = 0;
-        private int intervalMs = 100;
-        private volatile bool running = false;
+        private int currentFrame;
 
         internal FrameAnimationView()
         {
@@ -33,60 +31,46 @@ namespace RunCat365
                 ControlStyles.UserPaint |
                 ControlStyles.ResizeRedraw,
                 true);
-            timer = new System.Threading.Timer(OnTimerTick, null, Timeout.Infinite, Timeout.Infinite);
+            SetStyle(ControlStyles.Selectable, false);
+            TabStop = false;
+            timer.Tick += AdvanceFrame;
         }
 
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal int FrameIntervalMs
         {
-            get => intervalMs;
-            set => intervalMs = Math.Max(1, value);
+            get => timer.Interval;
+            set => timer.Interval = Math.Max(1, value);
         }
 
-        internal void SetFrames(IReadOnlyList<Bitmap> newFrames)
+        internal void SetFrames(IReadOnlyList<Bitmap> newFrames, int selectedFrame)
         {
             frames = newFrames;
-            currentFrame = 0;
-            Invalidate();
-            if (frames.Count > 1)
-            {
-                running = true;
-                timer.Change(intervalMs, Timeout.Infinite);
-            }
-            else
-            {
-                running = false;
-                timer.Change(Timeout.Infinite, Timeout.Infinite);
-            }
-        }
-
-        internal void Clear()
-        {
-            running = false;
-            timer.Change(Timeout.Infinite, Timeout.Infinite);
-            frames = [];
-            currentFrame = 0;
+            currentFrame = selectedFrame >= 0 && selectedFrame < frames.Count ? selectedFrame : 0;
+            RefreshMotionPreference();
             Invalidate();
         }
 
-        private void OnTimerTick(object? state)
+        internal void Clear() => SetFrames([], 0);
+
+        internal void RefreshMotionPreference()
         {
-            if (!running) return;
-            if (IsDisposed || !IsHandleCreated) return;
-            try
+            timer.Enabled = Visible && frames.Count > 1 && WindowsMotion.AnimationsEnabled;
+        }
+
+        protected override void OnVisibleChanged(EventArgs e)
+        {
+            base.OnVisibleChanged(e);
+            RefreshMotionPreference();
+        }
+
+        private void AdvanceFrame(object? sender, EventArgs e)
+        {
+            if (!WindowsMotion.AnimationsEnabled)
             {
-                BeginInvoke(AdvanceFrame);
-            }
-            catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException)
-            {
+                timer.Stop();
                 return;
             }
-            if (running) timer.Change(intervalMs, Timeout.Infinite);
-        }
-
-        private void AdvanceFrame()
-        {
-            if (!running || frames.Count < 2) return;
             currentFrame = (currentFrame + 1) % frames.Count;
             Invalidate();
         }
@@ -96,27 +80,25 @@ namespace RunCat365
             e.Graphics.Clear(BackColor);
             if (frames.Count == 0 || currentFrame >= frames.Count) return;
 
-            var frame = frames[currentFrame];
-            e.Graphics.InterpolationMode = InterpolationMode.NearestNeighbor;
-            e.Graphics.PixelOffsetMode = PixelOffsetMode.Half;
+            DrawFrame(e.Graphics, frames[currentFrame], Rectangle.Inflate(ClientRectangle, -4, -4));
+        }
 
-            var scale = Math.Min(
-                (float)ClientSize.Width / frame.Width,
-                (float)ClientSize.Height / frame.Height);
-            var width = (int)(frame.Width * scale);
-            var height = (int)(frame.Height * scale);
-            var x = (ClientSize.Width - width) / 2;
-            var y = (ClientSize.Height - height) / 2;
-            e.Graphics.DrawImage(frame, x, y, width, height);
+        internal static void DrawFrame(Graphics graphics, Image frame, Rectangle bounds)
+        {
+            if (bounds.Width <= 0 || bounds.Height <= 0) return;
+            graphics.InterpolationMode = InterpolationMode.NearestNeighbor;
+            graphics.PixelOffsetMode = PixelOffsetMode.Half;
+            var scale = Math.Min((float)bounds.Width / frame.Width, (float)bounds.Height / frame.Height);
+            var width = Math.Max(1, (int)(frame.Width * scale));
+            var height = Math.Max(1, (int)(frame.Height * scale));
+            var x = bounds.Left + (bounds.Width - width) / 2;
+            var y = bounds.Top + (bounds.Height - height) / 2;
+            graphics.DrawImage(frame, x, y, width, height);
         }
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing)
-            {
-                running = false;
-                timer.Dispose();
-            }
+            if (disposing) timer.Dispose();
             base.Dispose(disposing);
         }
     }

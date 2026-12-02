@@ -315,4 +315,28 @@
   <data name="About_Upstream" xml:space="preserve">
     <value>Original RunCat365 project</value>
   </data>
+  <data name="Information_Loading" xml:space="preserve">
+    <value>Loading system information…</value>
+  </data>
+  <data name="Information_Unavailable" xml:space="preserve">
+    <value>System information is unavailable.</value>
+  </data>
+  <data name="About_Fork" xml:space="preserve">
+    <value>Fork</value>
+  </data>
+  <data name="Menu_OpenRunCat" xml:space="preserve">
+    <value>Open RunCat 365</value>
+  </data>
+  <data name="CustomRunner_MoveFrameEarlier" xml:space="preserve">
+    <value>Move frame earlier</value>
+  </data>
+  <data name="CustomRunner_MoveFrameLater" xml:space="preserve">
+    <value>Move frame later</value>
+  </data>
+  <data name="Settings_ApplyFailed" xml:space="preserve">
+    <value>Windows could not apply this setting.</value>
+  </data>
+  <data name="Game_Play" xml:space="preserve">
+    <value>Play</value>
+  </data>
 </root>

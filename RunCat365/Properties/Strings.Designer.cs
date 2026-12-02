@@ -563,5 +563,53 @@ namespace RunCat365.Properties {
                 return ResourceManager.GetString("TemperatureUnit_Fahrenheit", resourceCulture);
             }
         }
+
+        internal static string Information_Loading {
+            get {
+                return ResourceManager.GetString("Information_Loading", resourceCulture);
+            }
+        }
+
+        internal static string Information_Unavailable {
+            get {
+                return ResourceManager.GetString("Information_Unavailable", resourceCulture);
+            }
+        }
+
+        internal static string About_Fork {
+            get {
+                return ResourceManager.GetString("About_Fork", resourceCulture);
+            }
+        }
+
+        internal static string Menu_OpenRunCat {
+            get {
+                return ResourceManager.GetString("Menu_OpenRunCat", resourceCulture);
+            }
+        }
+
+        internal static string CustomRunner_MoveFrameEarlier {
+            get {
+                return ResourceManager.GetString("CustomRunner_MoveFrameEarlier", resourceCulture);
+            }
+        }
+
+        internal static string CustomRunner_MoveFrameLater {
+            get {
+                return ResourceManager.GetString("CustomRunner_MoveFrameLater", resourceCulture);
+            }
+        }
+
+        internal static string Settings_ApplyFailed {
+            get {
+                return ResourceManager.GetString("Settings_ApplyFailed", resourceCulture);
+            }
+        }
+
+        internal static string Game_Play {
+            get {
+                return ResourceManager.GetString("Game_Play", resourceCulture);
+            }
+        }
     }
 }

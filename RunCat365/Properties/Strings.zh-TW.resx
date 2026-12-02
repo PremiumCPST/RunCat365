@@ -315,4 +315,28 @@
   <data name="About_Upstream" xml:space="preserve">
     <value>RunCat365 原始專案</value>
   </data>
+  <data name="Information_Loading" xml:space="preserve">
+    <value>正在載入系統資訊…</value>
+  </data>
+  <data name="Information_Unavailable" xml:space="preserve">
+    <value>無法取得系統資訊。</value>
+  </data>
+  <data name="About_Fork" xml:space="preserve">
+    <value>衍生專案</value>
+  </data>
+  <data name="Menu_OpenRunCat" xml:space="preserve">
+    <value>開啟 RunCat 365</value>
+  </data>
+  <data name="CustomRunner_MoveFrameEarlier" xml:space="preserve">
+    <value>將影格往前移</value>
+  </data>
+  <data name="CustomRunner_MoveFrameLater" xml:space="preserve">
+    <value>將影格往後移</value>
+  </data>
+  <data name="Settings_ApplyFailed" xml:space="preserve">
+    <value>Windows 無法套用這項設定。</value>
+  </data>
+  <data name="Game_Play" xml:space="preserve">
+    <value>開始遊戲</value>
+  </data>
 </root>

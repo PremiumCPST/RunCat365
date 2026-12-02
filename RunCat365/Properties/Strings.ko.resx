@@ -315,4 +315,28 @@
   <data name="About_Upstream" xml:space="preserve">
     <value>RunCat365 원본 프로젝트</value>
   </data>
+  <data name="Information_Loading" xml:space="preserve">
+    <value>시스템 정보를 불러오는 중…</value>
+  </data>
+  <data name="Information_Unavailable" xml:space="preserve">
+    <value>시스템 정보를 사용할 수 없습니다.</value>
+  </data>
+  <data name="About_Fork" xml:space="preserve">
+    <value>포크</value>
+  </data>
+  <data name="Menu_OpenRunCat" xml:space="preserve">
+    <value>RunCat 365 열기</value>
+  </data>
+  <data name="CustomRunner_MoveFrameEarlier" xml:space="preserve">
+    <value>프레임을 앞으로 이동</value>
+  </data>
+  <data name="CustomRunner_MoveFrameLater" xml:space="preserve">
+    <value>프레임을 뒤로 이동</value>
+  </data>
+  <data name="Settings_ApplyFailed" xml:space="preserve">
+    <value>Windows에서 이 설정을 적용할 수 없습니다.</value>
+  </data>
+  <data name="Game_Play" xml:space="preserve">
+    <value>플레이</value>
+  </data>
 </root>

@@ -14,6 +14,8 @@
 
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using System.Runtime.InteropServices;
+using FormsApplication = System.Windows.Forms.Application;
 using XamlApplication = Microsoft.UI.Xaml.Application;
 
 namespace RunCat365;
@@ -34,12 +36,15 @@ internal sealed class TrayXamlApplication : XamlApplication
             SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(dispatcher));
             dispatcher.TryEnqueue(() =>
             {
+                var inputFilter = new XamlInputFilter();
+                FormsApplication.AddMessageFilter(inputFilter);
                 try
                 {
                     runTray();
                 }
                 finally
                 {
+                    FormsApplication.RemoveMessageFilter(inputFilter);
                     IsExiting = true;
                     app.Exit();
                     instance = null;
@@ -56,5 +61,37 @@ internal sealed class TrayXamlApplication : XamlApplication
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         // The Infos window is created on demand after a tray icon click.
+    }
+
+    // WinForms owns the tray message loop. Let WinUI process input before that loop dispatches it.
+    private sealed class XamlInputFilter : IMessageFilter
+    {
+        public bool PreFilterMessage(ref Message message)
+        {
+            var native = new NativeMessage
+            {
+                Window = message.HWnd,
+                Id = (uint)message.Msg,
+                WParam = message.WParam,
+                LParam = message.LParam,
+            };
+            return ContentPreTranslateMessage(ref native);
+        }
+
+        [DllImport("Microsoft.UI.Windowing.Core.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool ContentPreTranslateMessage(ref NativeMessage message);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct NativeMessage
+        {
+            internal IntPtr Window;
+            internal uint Id;
+            internal IntPtr WParam;
+            internal IntPtr LParam;
+            internal uint Time;
+            internal Point CursorPosition;
+            internal uint Private;
+        }
     }
 }
