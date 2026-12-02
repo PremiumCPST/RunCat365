@@ -108,15 +108,15 @@ internal sealed class TrayInformationWindow : XamlWindow
     {
         var layout = new StackPanel
         {
-            Padding = new Thickness(28),
-            Spacing = 20,
+            Padding = new Thickness(32, 28, 32, 32),
+            Spacing = 24,
             MaxWidth = 980,
             HorizontalAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Stretch,
         };
         layout.Children.Add(new TextBlock
         {
             Text = title,
-            FontSize = 28,
+            FontSize = 26,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
         });
         layout.Children.Add(content);
@@ -209,15 +209,25 @@ internal sealed class TrayInformationWindow : XamlWindow
 
     private UIElement CreateAboutPage(Action openProjectPage)
     {
-        var layout = new StackPanel { Padding = new Thickness(20), Spacing = 12 };
+        var layout = new StackPanel { Padding = new Thickness(20), Spacing = 16 };
         layout.Children.Add(new TextBlock
         {
             Text = $"{FormsApplication.ProductName} v{FormsApplication.ProductVersion}",
-            FontSize = 18,
+            FontSize = 20,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
         });
-        layout.Children.Add(new TextBlock { Text = "Fork: PremiumCPST" });
-        layout.Children.Add(new TextBlock { Text = Strings.About_AIAssisted, TextWrapping = TextWrapping.Wrap });
+        layout.Children.Add(new TextBlock
+        {
+            Text = "Fork: PremiumCPST",
+            Opacity = 0.82,
+            TextWrapping = TextWrapping.Wrap,
+        });
+        layout.Children.Add(new TextBlock
+        {
+            Text = Strings.About_AIAssisted,
+            Opacity = 0.82,
+            TextWrapping = TextWrapping.Wrap,
+        });
         layout.Children.Add(new HyperlinkButton
         {
             Content = $"{Strings.About_Upstream}: Takuto Nakamura / Studio Kyome",
@@ -262,7 +272,7 @@ internal sealed class TrayInformationWindow : XamlWindow
         };
         Grid.SetColumn(control, 1);
         row.Children.Add(control);
-        return new Border { Padding = new Thickness(16, 12, 16, 12), Child = row };
+        return new Border { Padding = new Thickness(20, 16, 20, 16), Child = row };
     }
 
     private static Border CreateCard(UIElement content) => new()
@@ -404,11 +414,11 @@ internal sealed class TrayInformationWindow : XamlWindow
         for (var i = 0; i < systemInfoSections.Count; i++)
         {
             var (title, summary, details) = systemInfoSections[i];
-            var content = new StackPanel { Margin = new Thickness(16), Spacing = 6 };
+            var content = new StackPanel { Margin = new Thickness(20), Spacing = 8 };
             content.Children.Add(new TextBlock
             {
                 Text = title,
-                FontSize = 14,
+                FontSize = 13,
                 FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             });
             if (!string.IsNullOrWhiteSpace(summary))
@@ -416,7 +426,7 @@ internal sealed class TrayInformationWindow : XamlWindow
                 content.Children.Add(new TextBlock
                 {
                     Text = summary,
-                    FontSize = 24,
+                    FontSize = 22,
                     FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
                     TextWrapping = TextWrapping.Wrap,
                 });
@@ -426,6 +436,7 @@ internal sealed class TrayInformationWindow : XamlWindow
                 content.Children.Add(new TextBlock
                 {
                     Text = detail,
+                    Opacity = 0.86,
                     TextWrapping = TextWrapping.Wrap,
                 });
             }
