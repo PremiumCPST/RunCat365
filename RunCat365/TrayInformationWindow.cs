@@ -312,7 +312,17 @@ internal sealed class TrayInformationWindow : XamlWindow
 
     private Microsoft.UI.Xaml.Controls.CheckBox CreateCheckBox(ToolStripMenuItem setting)
     {
-        var checkBox = new Microsoft.UI.Xaml.Controls.CheckBox();
+        var checkBox = new Microsoft.UI.Xaml.Controls.CheckBox
+        {
+            Width = 32,
+            Height = 32,
+            MinWidth = 32,
+            MinHeight = 32,
+            Padding = new Thickness(0),
+            CornerRadius = new CornerRadius(5),
+            IsThreeState = false,
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(checkBox, setting.Text);
         refreshSettings.Add(() => checkBox.IsChecked = setting.Checked);
         checkBox.Checked += (sender, e) => ApplyCheckBoxChange(checkBox, setting);
         checkBox.Unchecked += (sender, e) => ApplyCheckBoxChange(checkBox, setting);
