@@ -12,6 +12,8 @@
 //    See the License for the specific language governing permissions and
 //    limitations under the License.
 
+using System.Drawing.Drawing2D;
+
 namespace RunCat365
 {
     internal class ContextMenuRenderer : ToolStripProfessionalRenderer
@@ -41,17 +43,41 @@ namespace RunCat365
 
         protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
         {
+            if (SystemInformation.HighContrast)
+            {
+                base.OnRenderMenuItemBackground(e);
+                return;
+            }
+
             if (e.Item.Selected)
             {
                 var bounds = new Rectangle(
                     MENU_HORIZONTAL_PADDING,
-                    1,
+                    2,
                     Math.Max(0, e.Item.Width - MENU_HORIZONTAL_PADDING * 2),
-                    Math.Max(0, e.Item.Bounds.Height - 2)
+                    Math.Max(0, e.Item.Bounds.Height - 4)
                 );
 
-                using var brush = new SolidBrush(SystemColors.Highlight);
-                e.Graphics.FillRectangle(brush, bounds);
+                var background = SystemColors.Menu;
+                var foreground = SystemColors.MenuText;
+                var fill = Color.FromArgb(
+                    (background.R * 84 + foreground.R * 16) / 100,
+                    (background.G * 84 + foreground.G * 16) / 100,
+                    (background.B * 84 + foreground.B * 16) / 100
+                );
+                var radius = Math.Min(6, bounds.Height / 2);
+                if (bounds.Width > 0 && radius > 0)
+                {
+                    using var path = new GraphicsPath();
+                    var diameter = radius * 2;
+                    path.AddArc(bounds.Left, bounds.Top, diameter, diameter, 180, 90);
+                    path.AddArc(bounds.Right - diameter, bounds.Top, diameter, diameter, 270, 90);
+                    path.AddArc(bounds.Right - diameter, bounds.Bottom - diameter, diameter, diameter, 0, 90);
+                    path.AddArc(bounds.Left, bounds.Bottom - diameter, diameter, diameter, 90, 90);
+                    path.CloseFigure();
+                    using var brush = new SolidBrush(fill);
+                    e.Graphics.FillPath(brush, path);
+                }
             }
             else if (e.Item.Pressed)
             {
@@ -70,6 +96,12 @@ namespace RunCat365
 
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
         {
+            if (SystemInformation.HighContrast)
+            {
+                base.OnRenderItemText(e);
+                return;
+            }
+
             if (!string.IsNullOrEmpty(e.Text) && e.Item is CustomToolStripMenuItem item)
             {
                 var textRectangle = e.TextRectangle;
@@ -79,7 +111,7 @@ namespace RunCat365
                     e.Text,
                     e.TextFont,
                     textRectangle,
-                    !item.Enabled ? SystemColors.GrayText : item.Selected ? SystemColors.HighlightText : SystemColors.MenuText,
+                    !item.Enabled ? SystemColors.GrayText : SystemColors.MenuText,
                     item.Flags()
                 );
             }
@@ -91,7 +123,13 @@ namespace RunCat365
 
         protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e)
         {
-            var arrowColor = e.Item?.Selected == true ? SystemColors.HighlightText : SystemColors.MenuText;
+            if (SystemInformation.HighContrast)
+            {
+                base.OnRenderArrow(e);
+                return;
+            }
+
+            var arrowColor = SystemColors.MenuText;
             var originalColor = e.ArrowColor;
             e.ArrowColor = arrowColor;
             base.OnRenderArrow(e);

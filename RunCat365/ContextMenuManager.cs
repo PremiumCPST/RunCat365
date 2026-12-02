@@ -200,7 +200,9 @@ namespace RunCat365
                 new ToolStripSeparator(),
                 exitMenu
             );
-            contextMenuStrip.Renderer = new ContextMenuRenderer();
+            var renderer = new ContextMenuRenderer();
+            contextMenuStrip.Renderer = renderer;
+            ApplyRendererToSubMenus(contextMenuStrip.Items, renderer);
             contextMenuStrip.Opened += (_, _) => KeepContextMenuInWorkingArea(contextMenuStrip);
 
             SetIcons(getSystemTheme(), getManualTheme(), getRunner());
@@ -238,6 +240,16 @@ namespace RunCat365
             if (x != bounds.Left || y != bounds.Top)
             {
                 menu.Location = new Point(x, y);
+            }
+        }
+
+        private static void ApplyRendererToSubMenus(ToolStripItemCollection items, ToolStripRenderer renderer)
+        {
+            foreach (ToolStripItem item in items)
+            {
+                if (item is not ToolStripMenuItem menuItem || menuItem.DropDownItems.Count == 0) continue;
+                menuItem.DropDown.Renderer = renderer;
+                ApplyRendererToSubMenus(menuItem.DropDownItems, renderer);
             }
         }
 
