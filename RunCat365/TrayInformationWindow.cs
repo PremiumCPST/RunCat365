@@ -80,7 +80,6 @@ internal sealed class TrayInformationWindow : XamlWindow
         navigation.MenuItems.Add(informationItem);
         navigation.MenuItems.Add(settingsItem);
         navigation.MenuItems.Add(aboutItem);
-        navigation.SelectedItem = informationItem;
         navigation.SelectionChanged += (sender, args) =>
         {
             if (args.SelectedItemContainer?.Tag is string pageName && pages.TryGetValue(pageName, out var page))
@@ -89,6 +88,8 @@ internal sealed class TrayInformationWindow : XamlWindow
             }
         };
         navigation.Content = pages["info"];
+        // Wait until the NavigationView template is applied before selecting its initial item.
+        navigation.Loaded += (_, _) => navigation.SelectedItem = informationItem;
         Content = navigation;
 
 
