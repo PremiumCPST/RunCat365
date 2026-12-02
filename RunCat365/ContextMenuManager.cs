@@ -169,7 +169,7 @@ namespace RunCat365
             );
 
             var endlessGameMenu = new CustomToolStripMenuItem(Strings.Menu_EndlessGame);
-            endlessGameMenu.Click += (sender, e) => ShowOrActivateGameWindow(getSystemTheme);
+            endlessGameMenu.Click += (sender, e) => ShowOrActivateGameWindow(getSystemTheme, getManualTheme);
 
             var appVersionMenu = new CustomToolStripMenuItem(
                 $"{Application.ProductName} v{Application.ProductVersion}"
@@ -480,11 +480,11 @@ namespace RunCat365
 
         }
 
-        private void ShowOrActivateGameWindow(Func<Theme> getSystemTheme)
+        private void ShowOrActivateGameWindow(Func<Theme> getSystemTheme, Func<Theme> getManualTheme)
         {
             if (endlessGameForm is null)
             {
-                endlessGameForm = new EndlessGameForm(getSystemTheme());
+                endlessGameForm = new EndlessGameForm(ResolveTheme(getSystemTheme(), getManualTheme()));
                 endlessGameForm.FormClosed += (sender, e) =>
                 {
                     endlessGameForm = null;

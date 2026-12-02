@@ -14,6 +14,7 @@
 
 using RunCat365.Properties;
 using System.Collections;
+using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using FormsTimer = System.Windows.Forms.Timer;
@@ -25,6 +26,7 @@ namespace RunCat365
         private const int JUMP_THRESHOLD = 17;
         private readonly FormsTimer timer;
         private readonly Theme systemTheme;
+        private readonly GamePalette palette;
         private GameStatus status = GameStatus.NewGame;
         private Cat cat = new Cat.Running(Cat.Running.Frame.Frame0);
         private readonly List<Road> roads = [];
@@ -40,6 +42,7 @@ namespace RunCat365
         internal EndlessGameForm(Theme systemTheme)
         {
             this.systemTheme = systemTheme;
+            palette = new GamePalette(systemTheme, SystemInformation.HighContrast);
 
             DoubleBuffered = true;
             ClientSize = new Size(600, 250);
@@ -47,15 +50,18 @@ namespace RunCat365
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
             Text = Strings.Window_EndlessGame;
+            AccessibleName = Strings.Window_EndlessGame;
+            AccessibleRole = AccessibleRole.Window;
             Icon = Resources.AppIcon;
-            BackColor = systemTheme == Theme.Light ? Color.Gainsboro : Color.Gray;
+            BackColor = palette.Background;
+            ForeColor = palette.Foreground;
 
             var rm = Resources.ResourceManager;
             var rs = rm.GetResourceSet(CultureInfo.CurrentUICulture, true, true);
             if (rs is not null)
             {
                 var catRegex = new Regex(@"^cat_.*_.*$");
-                var color = systemTheme.GetContrastColor();
+                var color = palette.SpriteColor;
                 foreach (DictionaryEntry entry in rs)
                 {
                     var key = entry.Key.ToString();
@@ -65,14 +71,14 @@ namespace RunCat365
                     {
                         if (entry.Value is Bitmap icon)
                         {
-                            catIcons.Add(key, systemTheme == Theme.Light ? new Bitmap(icon) : icon.Recolor(color));
+                            catIcons.Add(key, systemTheme == Theme.Light && !palette.HighContrast ? new Bitmap(icon) : icon.Recolor(color));
                         }
                     }
                     else if (key.StartsWith("road"))
                     {
                         if (entry.Value is Bitmap icon)
                         {
-                            roadIcons.Add(key, systemTheme == Theme.Light ? new Bitmap(icon) : icon.Recolor(color));
+                            roadIcons.Add(key, systemTheme == Theme.Light && !palette.HighContrast ? new Bitmap(icon) : icon.Recolor(color));
                         }
                     }
                 }
@@ -242,22 +248,22 @@ namespace RunCat365
 
         private void RenderScene(object? sender, PaintEventArgs e)
         {
-            var rm = Resources.ResourceManager;
-            var textColor = systemTheme.GetContrastColor();
             var g = e.Graphics;
 
-            using (Font font15 = new("Consolas", 15))
-            using (Brush brush = new SolidBrush(textColor))
+            var scoreText = status == GameStatus.GameOver
+                ? $"HI {highScore:D3}  {score:D3}"
+                : $"{score:D3}";
+            var scoreCard = new Rectangle(432, 10, 152, 42);
+            DrawSurface(g, scoreCard, palette.ScoreSurface, palette.Border);
+            using (Font scoreFont = new("Segoe UI Semibold", 15, FontStyle.Bold))
+            using (Brush scoreBrush = new SolidBrush(palette.Foreground))
+            using (var scoreFormat = new StringFormat
             {
-                var stringFormat = new StringFormat
-                {
-                    Alignment = StringAlignment.Far,
-                    LineAlignment = StringAlignment.Center
-                };
-                var scoreText = status == GameStatus.GameOver
-                    ? $"HI {highScore:D3}  {score:D3}"
-                    : $"{score:D3}";
-                g.DrawString(scoreText, font15, brush, new Rectangle(20, 0, 560, 50), stringFormat);
+                Alignment = StringAlignment.Far,
+                LineAlignment = StringAlignment.Center
+            })
+            {
+                g.DrawString(scoreText, scoreFont, scoreBrush, Rectangle.Inflate(scoreCard, -12, -2), scoreFormat);
             }
 
             roads.Take(20).Select((road, index) => new { road, index }).ToList().ForEach(
@@ -275,31 +281,89 @@ namespace RunCat365
 
             if (status != GameStatus.Playing)
             {
-                using Brush fillBrush = new SolidBrush(Color.FromArgb(77, 0, 0, 0));
-                g.FillRectangle(fillBrush, new Rectangle(0, 0, 600, 250));
-
-                using Font font18 = new("Segoe UI", 16, FontStyle.Bold);
-                using Brush brush = new SolidBrush(textColor);
-                var message = Strings.Game_PressSpaceToPlay;
+                string? headline = null;
                 if (status == GameStatus.GameOver)
                 {
                     if (score >= highScore)
                     {
                         SaveRecord(score);
-                        message = $"{Strings.Game_NewRecord}!!\n{message}";
+                        headline = $"{Strings.Game_NewRecord}!!";
                     }
                     else
                     {
-                        message = $"{Strings.Game_GameOver}\n{message}";
+                        headline = Strings.Game_GameOver;
                     }
                 }
-                var stringFormat = new StringFormat
+
+                var statusCard = new Rectangle(76, 72, 448, 104);
+                DrawSurface(g, statusCard, palette.StatusSurface, palette.Border);
+                var hintRectangle = Rectangle.Inflate(statusCard, -20, -10);
+                using Brush foregroundBrush = new SolidBrush(palette.Foreground);
+                if (headline is not null)
                 {
-                    Alignment = StringAlignment.Center,
-                    LineAlignment = StringAlignment.Center
-                };
-                g.DrawString(message, font18, brush, new Rectangle(0, 0, 600, 250), stringFormat);
+                    using Font headlineFont = new("Segoe UI Semibold", 16, FontStyle.Bold);
+                    using var headlineFormat = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+                    g.DrawString(headline, headlineFont, foregroundBrush,
+                        new Rectangle(hintRectangle.X, hintRectangle.Y, hintRectangle.Width, 34), headlineFormat);
+                    hintRectangle.Y += 38;
+                    hintRectangle.Height -= 38;
+                }
+
+                using Font hintFont = new("Segoe UI", 11, FontStyle.Regular);
+                using var hintFormat = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+                g.DrawString(Strings.Game_PressSpaceToPlay, hintFont, foregroundBrush, hintRectangle, hintFormat);
             }
+        }
+
+        private void DrawSurface(Graphics graphics, Rectangle bounds, Color fillColor, Color borderColor)
+        {
+            using var fillBrush = new SolidBrush(fillColor);
+            using var borderPen = new Pen(borderColor);
+            if (palette.HighContrast)
+            {
+                graphics.FillRectangle(fillBrush, bounds);
+                graphics.DrawRectangle(borderPen, bounds);
+                return;
+            }
+
+            const int radius = 8;
+            using var path = new GraphicsPath();
+            path.AddArc(bounds.Left, bounds.Top, radius * 2, radius * 2, 180, 90);
+            path.AddArc(bounds.Right - radius * 2, bounds.Top, radius * 2, radius * 2, 270, 90);
+            path.AddArc(bounds.Right - radius * 2, bounds.Bottom - radius * 2, radius * 2, radius * 2, 0, 90);
+            path.AddArc(bounds.Left, bounds.Bottom - radius * 2, radius * 2, radius * 2, 90, 90);
+            path.CloseFigure();
+            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            graphics.FillPath(fillBrush, path);
+            graphics.DrawPath(borderPen, path);
+        }
+
+        private sealed class GamePalette
+        {
+            internal GamePalette(Theme theme, bool highContrast)
+            {
+                var dark = theme == Theme.Dark;
+                HighContrast = highContrast;
+                Background = highContrast ? SystemColors.Window : dark
+                    ? Color.FromArgb(32, 32, 32) : Color.FromArgb(247, 248, 250);
+                Foreground = highContrast ? SystemColors.WindowText : dark
+                    ? Color.FromArgb(244, 244, 244) : Color.FromArgb(32, 32, 32);
+                SpriteColor = highContrast ? SystemColors.WindowText : dark ? Color.White : Color.Black;
+                Border = highContrast ? SystemColors.WindowText : dark
+                    ? Color.FromArgb(92, 92, 92) : Color.FromArgb(205, 210, 216);
+                ScoreSurface = highContrast ? SystemColors.Window : dark
+                    ? Color.FromArgb(43, 43, 43) : Color.White;
+                StatusSurface = highContrast ? SystemColors.Window : dark
+                    ? Color.FromArgb(36, 36, 36) : Color.FromArgb(250, 251, 252);
+            }
+
+            internal bool HighContrast { get; }
+            internal Color Background { get; }
+            internal Color Foreground { get; }
+            internal Color SpriteColor { get; }
+            internal Color Border { get; }
+            internal Color ScoreSurface { get; }
+            internal Color StatusSurface { get; }
         }
         private void SaveRecord(int score)
         {
