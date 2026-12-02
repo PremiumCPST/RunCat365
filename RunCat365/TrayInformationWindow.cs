@@ -225,6 +225,7 @@ internal sealed class TrayInformationWindow : XamlWindow
             HorizontalAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Left,
         });
         var projectPage = new XamlButton { Content = Strings.Menu_OpenProjectPage };
+        ApplyNativeSurfaceStyle(projectPage);
         projectPage.Click += (sender, e) => openProjectPage();
         layout.Children.Add(projectPage);
         return CreateCard(layout);
@@ -278,10 +279,26 @@ internal sealed class TrayInformationWindow : XamlWindow
             ? brush
             : new SolidColorBrush(fallback);
 
+    private static void ApplyNativeSurfaceStyle(Microsoft.UI.Xaml.Controls.Control control)
+    {
+        control.CornerRadius = new CornerRadius(5);
+        control.BorderThickness = new Thickness(1);
+        if (TryGetThemeBrush("ControlFillColorDefaultBrush") is { } fill)
+            control.Background = fill;
+        if (TryGetThemeBrush("ControlStrokeColorDefaultBrush") is { } stroke)
+            control.BorderBrush = stroke;
+    }
+
+    private static Microsoft.UI.Xaml.Media.Brush? TryGetThemeBrush(string key) =>
+        Microsoft.UI.Xaml.Application.Current.Resources.TryGetValue(key, out var value)
+            ? value as Microsoft.UI.Xaml.Media.Brush
+            : null;
+
     private XamlComboBox CreateChoices(ToolStripMenuItem setting)
     {
         var options = setting.DropDownItems.OfType<ToolStripMenuItem>().ToArray();
         var choices = new XamlComboBox { MinWidth = 180 };
+        ApplyNativeSurfaceStyle(choices);
         foreach (var option in options) choices.Items.Add(option.Text);
         refreshSettings.Add(() => choices.SelectedIndex = Array.FindIndex(options, option => option.Checked));
         choices.SelectionChanged += (sender, e) =>
