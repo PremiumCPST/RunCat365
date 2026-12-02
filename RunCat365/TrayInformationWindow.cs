@@ -76,8 +76,8 @@ internal sealed class TrayInformationWindow : XamlWindow
         var content = new Border
         {
             Padding = new Thickness(8),
-            MaxWidth = 760,
-            HorizontalAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Left,
+            MaxWidth = 1040,
+            HorizontalAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Stretch,
             Child = pageHost,
         };
         Grid.SetColumn(content, 1);
@@ -106,7 +106,13 @@ internal sealed class TrayInformationWindow : XamlWindow
 
     private static UIElement CreatePage(string title, UIElement content)
     {
-        var layout = new StackPanel { Padding = new Thickness(28), Spacing = 20, MaxWidth = 760 };
+        var layout = new StackPanel
+        {
+            Padding = new Thickness(28),
+            Spacing = 20,
+            MaxWidth = 980,
+            HorizontalAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Stretch,
+        };
         layout.Children.Add(new TextBlock
         {
             Text = title,
@@ -116,8 +122,9 @@ internal sealed class TrayInformationWindow : XamlWindow
         layout.Children.Add(content);
         return new ScrollViewer
         {
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollMode = ScrollMode.Enabled,
+            HorizontalAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Stretch,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            HorizontalScrollMode = ScrollMode.Disabled,
             Content = layout,
         };
     }
