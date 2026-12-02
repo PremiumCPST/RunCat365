@@ -22,8 +22,6 @@ using Windows.Graphics;
 using FormsApplication = System.Windows.Forms.Application;
 using XamlButton = Microsoft.UI.Xaml.Controls.Button;
 using XamlComboBox = Microsoft.UI.Xaml.Controls.ComboBox;
-using XamlNavigationView = Microsoft.UI.Xaml.Controls.NavigationView;
-using XamlNavigationViewItem = Microsoft.UI.Xaml.Controls.NavigationViewItem;
 using XamlWindow = Microsoft.UI.Xaml.Window;
 
 namespace RunCat365;
@@ -33,6 +31,9 @@ internal sealed class TrayInformationWindow : XamlWindow
     private readonly TextBlock systemInfo;
     private readonly List<Action> refreshSettings = [];
     private readonly Dictionary<string, UIElement> pages = [];
+    private readonly Dictionary<string, XamlButton> navigationButtons = [];
+    private readonly Grid pageHost = new();
+    private XamlButton? selectedNavigationButton;
     private bool updatingSettings;
     private bool lifecycleAttached;
 
@@ -51,46 +52,36 @@ internal sealed class TrayInformationWindow : XamlWindow
         pages["settings"] = CreateSettingsPage(settings);
         pages["about"] = CreateAboutPage(openProjectPage);
 
-        var informationItem = new XamlNavigationViewItem
+        var navigation = new StackPanel
         {
-            Content = Strings.Menu_Information,
-            Icon = new SymbolIcon(Symbol.Help),
-            Tag = "info",
+            Padding = new Thickness(16, 20, 16, 16),
+            Spacing = 8,
+            Width = 240,
         };
-        var settingsItem = new XamlNavigationViewItem
+        navigation.Children.Add(new TextBlock
         {
-            Content = Strings.Menu_Settings,
-            Icon = new SymbolIcon(Symbol.Setting),
-            Tag = "settings",
-        };
-        var aboutItem = new XamlNavigationViewItem
-        {
-            Content = Strings.Menu_About,
-            Icon = new SymbolIcon(Symbol.Contact),
-            Tag = "about",
-        };
-        var navigation = new XamlNavigationView
-        {
-            PaneDisplayMode = NavigationViewPaneDisplayMode.Left,
-            IsBackButtonVisible = NavigationViewBackButtonVisible.Collapsed,
-            IsPaneToggleButtonVisible = false,
-            IsSettingsVisible = false,
-            Header = FormsApplication.ProductName,
-        };
-        navigation.MenuItems.Add(informationItem);
-        navigation.MenuItems.Add(settingsItem);
-        navigation.MenuItems.Add(aboutItem);
-        navigation.SelectionChanged += (sender, args) =>
-        {
-            if (args.SelectedItemContainer?.Tag is string pageName && pages.TryGetValue(pageName, out var page))
-            {
-                navigation.Content = page;
-            }
-        };
-        navigation.Content = pages["info"];
-        // Wait until the NavigationView template is applied before selecting its initial item.
-        navigation.Loaded += (_, _) => navigation.SelectedItem = informationItem;
-        Content = navigation;
+            Text = FormsApplication.ProductName,
+            FontSize = 18,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            Margin = new Thickness(12, 0, 12, 16),
+        });
+        var informationButton = CreateNavigationButton(Strings.Menu_Information, Symbol.Help, "info");
+        var settingsButton = CreateNavigationButton(Strings.Menu_Settings, Symbol.Setting, "settings");
+        var aboutButton = CreateNavigationButton(Strings.Menu_About, Symbol.Contact, "about");
+        navigation.Children.Add(informationButton);
+        navigation.Children.Add(settingsButton);
+        navigation.Children.Add(aboutButton);
+
+        var root = new Grid();
+        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(240) });
+        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        root.Children.Add(navigation);
+        var content = new Border { Padding = new Thickness(8), Child = pageHost };
+        Grid.SetColumn(content, 1);
+        root.Children.Add(content);
+        Content = root;
+
+        NavigateToPage("info");
 
 
         RefreshSettings();
@@ -121,6 +112,40 @@ internal sealed class TrayInformationWindow : XamlWindow
         });
         layout.Children.Add(content);
         return new ScrollViewer { Content = layout };
+    }
+
+    private XamlButton CreateNavigationButton(string title, Symbol icon, string pageName)
+    {
+        var button = new XamlButton
+        {
+            HorizontalAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Left,
+            Padding = new Thickness(12, 10, 12, 10),
+            Content = new StackPanel
+            {
+                Orientation = Microsoft.UI.Xaml.Controls.Orientation.Horizontal,
+                Spacing = 12,
+                Children =
+                {
+                    new SymbolIcon(icon),
+                    new TextBlock { Text = title, VerticalAlignment = VerticalAlignment.Center },
+                },
+            },
+        };
+        navigationButtons.Add(pageName, button);
+        button.Click += (_, _) => NavigateToPage(pageName);
+        return button;
+    }
+
+    internal void NavigateToPage(string pageName)
+    {
+        if (!pages.TryGetValue(pageName, out var page) || !navigationButtons.TryGetValue(pageName, out var button)) return;
+        pageHost.Children.Clear();
+        pageHost.Children.Add(page);
+        if (selectedNavigationButton is not null)
+            selectedNavigationButton.FontWeight = Microsoft.UI.Text.FontWeights.Normal;
+        selectedNavigationButton = button;
+        selectedNavigationButton.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
     }
 
     private UIElement CreateSettingsPage(ToolStripMenuItem[] settings)
