@@ -16,12 +16,6 @@ namespace RunCat365
 {
     internal class CustomToolStripMenuItem : ToolStripMenuItem
     {
-        private static readonly Font MenuFont = new(
-            SupportedLanguageExtension.GetCurrentLanguage().GetFontName(),
-            9F,
-            FontStyle.Regular
-        );
-
         internal CustomToolStripMenuItem() : base()
         {
             InitializeMenuStyle();
@@ -41,8 +35,7 @@ namespace RunCat365
 
         private void InitializeMenuStyle()
         {
-            Font = MenuFont;
-            Padding = new Padding(10, 4, 10, 4);
+            Font = SystemFonts.MenuFont;
             DropDown.Padding = new Padding(4);
             DropDown.HandleCreated += (_, _) =>
                 NativeMenuWindowStyler.ApplyRoundedMenuCorners(DropDown.Handle);
@@ -58,26 +51,6 @@ namespace RunCat365
             TextFormatFlags.LeftAndRightPadding |
             TextFormatFlags.VerticalCenter |
             TextFormatFlags.EndEllipsis;
-
-        public override Size GetPreferredSize(Size constrainingSize)
-        {
-            Size baseSize = base.GetPreferredSize(constrainingSize);
-            if (string.IsNullOrEmpty(Text))
-            {
-                return new Size(baseSize.Width, 22);
-            }
-            var textRenderWidth = Math.Max(constrainingSize.Width - 20, 1);
-
-            SizeF measuredSize = TextRenderer.MeasureText(
-                Text,
-                Font,
-                new Size(textRenderWidth, int.MaxValue),
-                Flags()
-            );
-            var calculatedHeight = (int)Math.Ceiling(measuredSize.Height) + Padding.Vertical + 2;
-            var height = IsSingleLine() ? calculatedHeight : Math.Max(baseSize.Height, calculatedHeight);
-            return new Size(baseSize.Width, height);
-        }
 
         internal bool IsSingleLine()
         {
