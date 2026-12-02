@@ -29,7 +29,7 @@ namespace RunCat365
         private EndlessGameForm? endlessGameForm;
         private CustomRunnerForm? customRunnerForm;
 #if WINUI_TRAY_PROTOTYPE
-        private TrayInformationForm? informationForm;
+        private TrayInformationWindow? informationWindow;
 #endif
         private List<Bitmap>? customRunnerSourceFrames;
 
@@ -218,7 +218,7 @@ namespace RunCat365
                 : new[] { setting });
             foreach (var command in commands)
             {
-                command.Click += (sender, e) => informationForm?.RefreshSettings();
+                command.Click += (sender, e) => informationWindow?.RefreshSettings();
             }
 
             notifyIcon.MouseClick += (sender, e) =>
@@ -234,20 +234,18 @@ namespace RunCat365
 #if WINUI_TRAY_PROTOTYPE
         private void ShowOrActivateInformationWindow(ToolStripMenuItem[] settings, Action openProjectPage)
         {
-            if (informationForm is null)
+            var createdWindow = informationWindow is null;
+            informationWindow ??= new TrayInformationWindow(settings, systemInfoMenu.Text ?? string.Empty, openProjectPage);
+            informationWindow.RefreshSettings();
+            if (createdWindow)
             {
-                var form = new TrayInformationForm(settings, systemInfoMenu.Text ?? string.Empty, openProjectPage);
-                form.FormClosed += (sender, e) => informationForm = null;
-                informationForm = form;
-                form.Show();
-                return;
+                informationWindow.Activate();
+                informationWindow.InitializeNativeWindowLifecycle();
             }
-
-            if (informationForm.WindowState == FormWindowState.Minimized)
+            else
             {
-                informationForm.WindowState = FormWindowState.Normal;
+                informationWindow.ShowOrActivate();
             }
-            informationForm.Activate();
         }
 #endif
 
@@ -517,7 +515,7 @@ namespace RunCat365
         {
             systemInfoMenu.Text = text;
 #if WINUI_TRAY_PROTOTYPE
-            informationForm?.SetSystemInfo(text);
+            informationWindow?.SetSystemInfo(text);
 #endif
         }
 
@@ -550,7 +548,7 @@ namespace RunCat365
                 ClearCustomRunnerSourceFrames();
 
 #if WINUI_TRAY_PROTOTYPE
-                informationForm?.Dispose();
+                informationWindow?.CloseForApplicationExit();
 #endif
                 if (notifyIcon is not null)
                 {

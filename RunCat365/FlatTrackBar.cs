@@ -63,14 +63,19 @@ namespace RunCat365
                 ValueChanged?.Invoke(this, EventArgs.Empty);
             }
         }
-
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal Color TrackColor { get; set; } = Color.FromArgb(110, 110, 110);
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal Color TrackFilledColor { get; set; } = Color.FromArgb(180, 180, 180);
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal Color ThumbColor { get; set; } = Color.FromArgb(70, 120, 200);
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal Color ThumbBorderColor { get; set; } = Color.FromArgb(140, 170, 220);
-
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal int TrackThickness { get; set; } = 3;
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal int ThumbWidth { get; set; } = 12;
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal int ThumbHeight { get; set; } = 18;
 
         public FlatTrackBar()

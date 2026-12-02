@@ -38,8 +38,6 @@ namespace RunCat365
 
             try
             {
-                ApplicationConfiguration.Initialize();
-                Application.SetColorMode(SystemColorMode.System);
 #if WINUI_TRAY_PROTOTYPE
                 TrayXamlApplication.Run(RunTray);
 #else
@@ -52,8 +50,17 @@ namespace RunCat365
             }
         }
 
+        internal static void ExitApplication()
+        {
+#if WINUI_TRAY_PROTOTYPE
+            TrayXamlApplication.RequestExit();
+#endif
+            Application.Exit();
+        }
         private static void RunTray()
         {
+            ApplicationConfiguration.Initialize();
+            Application.SetColorMode(SystemColorMode.System);
             Application.Run(new RunCat365ApplicationContext());
         }
     }
@@ -129,7 +136,7 @@ namespace RunCat365
                 () => launchAtStartupManager.GetStartup(),
                 s => launchAtStartupManager.ToggleStartup(s),
                 () => OpenProjectPage(),
-                () => Application.Exit()
+                () => Program.ExitApplication()
             );
 
             if (customRunnerName is not null)

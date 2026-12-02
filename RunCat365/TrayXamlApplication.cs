@@ -14,94 +14,47 @@
 
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Hosting;
-using Microsoft.UI.Xaml.Markup;
-using Microsoft.UI.Xaml.XamlTypeInfo;
-using System.Runtime.InteropServices;
-using FormsApplication = System.Windows.Forms.Application;
 using XamlApplication = Microsoft.UI.Xaml.Application;
 
-namespace RunCat365
+namespace RunCat365;
+
+internal sealed class TrayXamlApplication : XamlApplication
 {
-    internal sealed class TrayXamlApplication : XamlApplication, IXamlMetadataProvider, IDisposable
+    private static TrayXamlApplication? instance;
+    internal static bool IsExiting { get; private set; }
+
+    internal static void Run(Action runTray)
     {
-        private readonly XamlControlsXamlMetaDataProvider metadata;
-        private readonly WindowsXamlManager manager;
-
-        private TrayXamlApplication()
+        WinRT.ComWrappersSupport.InitializeComWrappers();
+        XamlApplication.Start(_ =>
         {
-            metadata = new XamlControlsXamlMetaDataProvider();
-            manager = WindowsXamlManager.InitializeForCurrentThread();
-        }
-
-        internal static void Run(Action runTray)
-        {
-            WinRT.ComWrappersSupport.InitializeComWrappers();
-            var queue = DispatcherQueueController.CreateOnCurrentThread();
-            try
+            var app = new TrayXamlApplication();
+            instance = app;
+            var dispatcher = DispatcherQueue.GetForCurrentThread();
+            SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(dispatcher));
+            dispatcher.TryEnqueue(() =>
             {
-                using var app = new TrayXamlApplication();
-                var filter = new ContentMessageFilter();
-                FormsApplication.AddMessageFilter(filter);
                 try
                 {
                     runTray();
                 }
                 finally
                 {
-                    FormsApplication.RemoveMessageFilter(filter);
+                    IsExiting = true;
+                    app.Exit();
+                    instance = null;
                 }
-            }
-            finally
-            {
-                queue.ShutdownQueue();
-            }
-        }
+            });
+        });
+    }
 
-        protected override void OnLaunched(LaunchActivatedEventArgs args)
-        {
-            Resources.MergedDictionaries.Add(new XamlControlsResources());
-        }
+    internal static void RequestExit()
+    {
+        IsExiting = true;
+    }
 
-        IXamlType IXamlMetadataProvider.GetXamlType(Type type) => metadata.GetXamlType(type);
-
-        IXamlType IXamlMetadataProvider.GetXamlType(string fullName) => metadata.GetXamlType(fullName);
-
-        XmlnsDefinition[] IXamlMetadataProvider.GetXmlnsDefinitions() => metadata.GetXmlnsDefinitions();
-
-        public void Dispose() => manager.Dispose();
-
-        private sealed class ContentMessageFilter : IMessageFilter
-        {
-            public bool PreFilterMessage(ref Message message)
-            {
-                var nativeMessage = new NativeMessage
-                {
-                    Window = message.HWnd,
-                    Message = (uint)message.Msg,
-                    WParam = message.WParam,
-                    LParam = message.LParam,
-                };
-                return ContentPreTranslateMessage(ref nativeMessage);
-            }
-
-            [DllImport("Microsoft.UI.Windowing.Core.dll", ExactSpelling = true)]
-            [return: MarshalAs(UnmanagedType.Bool)]
-            private static extern bool ContentPreTranslateMessage(ref NativeMessage message);
-
-            [StructLayout(LayoutKind.Sequential)]
-            private struct NativeMessage
-            {
-                public IntPtr Window;
-                public uint Message;
-                public IntPtr WParam;
-                public IntPtr LParam;
-                public uint Time;
-                public int X;
-                public int Y;
-                public uint Private;
-            }
-        }
+    protected override void OnLaunched(LaunchActivatedEventArgs args)
+    {
+        // The Infos window is created on demand after a tray icon click.
     }
 }

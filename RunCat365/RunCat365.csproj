@@ -39,7 +39,7 @@
   </ItemGroup>
 
   <ItemGroup Condition="'$(RunCatWinUIPrototype)' != 'true'">
-    <Compile Remove="TrayInformationForm.cs;TrayXamlApplication.cs" />
+    <Compile Remove="TrayInformationWindow.cs;TrayXamlApplication.cs" />
   </ItemGroup>
 
   <ItemGroup>
