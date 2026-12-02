@@ -48,6 +48,7 @@ namespace RunCat365
     internal partial class MemoryRepository
     {
         private MemoryInfo memoryInfo;
+        internal bool HasFreshReading { get; private set; }
 
         internal MemoryRepository()
         {
@@ -59,7 +60,8 @@ namespace RunCat365
             var memStatus = new MemoryStatusEx();
             memStatus.dwLength = (uint)Marshal.SizeOf(memStatus);
 
-            if (GlobalMemoryStatusEx(ref memStatus))
+            HasFreshReading = GlobalMemoryStatusEx(ref memStatus);
+            if (HasFreshReading)
             {
                 memoryInfo.MemoryLoad = memStatus.dwMemoryLoad;
                 memoryInfo.TotalMemory = (long)memStatus.ullTotalPhys;

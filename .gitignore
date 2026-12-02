@@ -22,4 +22,3 @@ WapForStore/**/*.assets.cache
 
 # Claude Code
 .claude/*
-!.claude/skills/

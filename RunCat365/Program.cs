@@ -40,12 +40,21 @@ namespace RunCat365
             {
                 ApplicationConfiguration.Initialize();
                 Application.SetColorMode(SystemColorMode.System);
-                Application.Run(new RunCat365ApplicationContext());
+#if WINUI_TRAY_PROTOTYPE
+                TrayXamlApplication.Run(RunTray);
+#else
+                RunTray();
+#endif
             }
             finally
             {
                 procMutex?.ReleaseMutex();
             }
+        }
+
+        private static void RunTray()
+        {
+            Application.Run(new RunCat365ApplicationContext());
         }
     }
 
@@ -70,6 +79,7 @@ namespace RunCat365
         private TemperatureUnit temperatureUnit = TemperatureUnit.System;
         private FPSMaxLimit fpsMaxLimit = FPSMaxLimit.FPS40;
         private SpeedSource speedSource = SpeedSource.CPU;
+        private float globalLoad;
         private string? customRunnerName;
         private int fetchCounter = 5;
         private bool isFetching;
@@ -161,6 +171,7 @@ namespace RunCat365
                 SpeedSource.CPU => true,
                 SpeedSource.GPU => gpuRepository.IsAvailable,
                 SpeedSource.Memory => true,
+                SpeedSource.Global => true,
                 _ => false,
             };
         }
@@ -207,7 +218,7 @@ namespace RunCat365
             {
                 Process.Start(new ProcessStartInfo()
                 {
-                    FileName = "https://github.com/runcat-dev/RunCat365",
+                    FileName = "https://github.com/PremiumCPST/RunCat365",
                     UseShellExecute = true
                 });
             }
@@ -267,6 +278,7 @@ namespace RunCat365
 
         private void ChangeSpeedSource(SpeedSource s)
         {
+            if (speedSource != s) globalLoad = 0;
             speedSource = s;
             UserSettings.Default.SpeedSource = speedSource.ToString();
             UserSettings.Default.Save();
@@ -291,6 +303,7 @@ namespace RunCat365
                 SpeedSource.CPU => cpuInfo.GetDescription(),
                 SpeedSource.GPU => gpuInfo?.GetDescription() ?? "",
                 SpeedSource.Memory => memoryInfo.GetDescription(),
+                SpeedSource.Global => $"{Strings.SystemInfo_Global}: {globalLoad:f0}%",
                 _ => "",
             };
 
@@ -305,10 +318,11 @@ namespace RunCat365
                 SpeedSource.CPU => cpuInfo.Total,
                 SpeedSource.GPU => gpuInfo?.Maximum ?? 0f,
                 SpeedSource.Memory => memoryInfo.MemoryLoad,
+                SpeedSource.Global => globalLoad,
                 _ => 0f,
             };
             var speed = (float)Math.Max(1.0f, (load / 5.0f) * fpsMaxLimit.GetRate());
-            return (int)(500.0f / speed);
+            return (int)Math.Ceiling(500.0f / speed);
         }
 
         private int FetchSystemInfo()
@@ -349,23 +363,35 @@ namespace RunCat365
             isFetching = true;
             try
             {
+                var updateGlobal = speedSource == SpeedSource.Global;
                 var doHeavySlice = await Task.Run(() =>
                 {
                     cpuRepository.Update();
                     gpuRepository.Update();
                     fetchCounter += 1;
-                    if (fetchCounter < FETCH_COUNTER_SIZE) return false;
+                    var heavySlice = fetchCounter >= FETCH_COUNTER_SIZE;
+                    if (heavySlice || updateGlobal) memoryRepository.Update();
+                    if (!heavySlice) return false;
                     fetchCounter = 0;
                     temperatureRepository.Update();
-                    memoryRepository.Update();
                     storageRepository.Update();
                     networkRepository.Update();
                     return true;
                 });
 
-                if (!doHeavySlice) return;
+                if (updateGlobal && speedSource == SpeedSource.Global)
+                {
+                    var memory = memoryRepository.Get();
+                    var cpu = cpuRepository.IsAvailable ? cpuRepository.Get().Total : (float?)null;
+                    var available = memoryRepository.HasFreshReading ? memory.AvailableMemory : (long?)null;
+                    globalLoad = GlobalLoad.Advance(globalLoad,
+                        GlobalLoad.Target(cpu, gpuRepository.LatestMaximum, memory.TotalMemory, available));
+                }
+                if (!doHeavySlice && speedSource != SpeedSource.Global) return;
 
-                var interval = FetchSystemInfo();
+                var interval = doHeavySlice
+                    ? FetchSystemInfo()
+                    : CalculateInterval(default, null, default);
                 animateTimer.Stop();
                 animateTimer.Interval = interval;
                 animateTimer.Start();

@@ -21,6 +21,7 @@ namespace RunCat365
         Cat,
         Parrot,
         Horse,
+        Shiba,
     }
 
     internal static class RunnerExtension
@@ -32,6 +33,7 @@ namespace RunCat365
                 Runner.Cat => "Cat",
                 Runner.Parrot => "Parrot",
                 Runner.Horse => "Horse",
+                Runner.Shiba => "Shiba",
                 _ => "",
             };
         }
@@ -43,6 +45,7 @@ namespace RunCat365
                 Runner.Cat => Strings.Runner_Cat,
                 Runner.Parrot => Strings.Runner_Parrot,
                 Runner.Horse => Strings.Runner_Horse,
+                Runner.Shiba => Strings.Runner_Shiba,
                 _ => "",
             };
         }
@@ -54,6 +57,7 @@ namespace RunCat365
                 Runner.Cat => 5,
                 Runner.Parrot => 10,
                 Runner.Horse => 14,
+                Runner.Shiba => 5,
                 _ => 0,
             };
         }

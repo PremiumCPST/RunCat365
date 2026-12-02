@@ -18,6 +18,8 @@ namespace RunCat365
 {
     enum FPSMaxLimit
     {
+        FPS60,
+        FPS50,
         FPS40,
         FPS30,
         FPS20,
@@ -30,6 +32,8 @@ namespace RunCat365
         {
             return fpsMaxLimit switch
             {
+                FPSMaxLimit.FPS60 => "60fps",
+                FPSMaxLimit.FPS50 => "50fps",
                 FPSMaxLimit.FPS40 => "40fps",
                 FPSMaxLimit.FPS30 => "30fps",
                 FPSMaxLimit.FPS20 => "20fps",
@@ -42,6 +46,8 @@ namespace RunCat365
         {
             return fpsMaxLimit switch
             {
+                FPSMaxLimit.FPS60 => 1.5f,
+                FPSMaxLimit.FPS50 => 1.25f,
                 FPSMaxLimit.FPS40 => 1f,
                 FPSMaxLimit.FPS30 => 0.75f,
                 FPSMaxLimit.FPS20 => 0.5f,
@@ -54,6 +60,8 @@ namespace RunCat365
         {
             FPSMaxLimit? nullableResult = value switch
             {
+                "60fps" => FPSMaxLimit.FPS60,
+                "50fps" => FPSMaxLimit.FPS50,
                 "40fps" => FPSMaxLimit.FPS40,
                 "30fps" => FPSMaxLimit.FPS30,
                 "20fps" => FPSMaxLimit.FPS20,

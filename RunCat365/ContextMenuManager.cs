@@ -14,6 +14,8 @@
 
 using RunCat365.Properties;
 using System.ComponentModel;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 
 namespace RunCat365
 {
@@ -26,6 +28,9 @@ namespace RunCat365
         private int current = 0;
         private EndlessGameForm? endlessGameForm;
         private CustomRunnerForm? customRunnerForm;
+#if WINUI_TRAY_PROTOTYPE
+        private TrayInformationForm? informationForm;
+#endif
         private List<Bitmap>? customRunnerSourceFrames;
 
         internal ContextMenuManager(
@@ -206,7 +211,45 @@ namespace RunCat365
 
             notifyIcon.Visible = true;
             notifyIcon.ContextMenuStrip = contextMenuStrip;
+#if WINUI_TRAY_PROTOTYPE
+            var settings = settingsMenu.DropDownItems.OfType<ToolStripMenuItem>().ToArray();
+            var commands = settings.SelectMany(setting => setting.HasDropDownItems
+                ? setting.DropDownItems.OfType<ToolStripMenuItem>()
+                : new[] { setting });
+            foreach (var command in commands)
+            {
+                command.Click += (sender, e) => informationForm?.RefreshSettings();
+            }
+
+            notifyIcon.MouseClick += (sender, e) =>
+            {
+                if (e.Button == MouseButtons.Left)
+                {
+                    ShowOrActivateInformationWindow(settings, openProjectPage);
+                }
+            };
+#endif
         }
+
+#if WINUI_TRAY_PROTOTYPE
+        private void ShowOrActivateInformationWindow(ToolStripMenuItem[] settings, Action openProjectPage)
+        {
+            if (informationForm is null)
+            {
+                var form = new TrayInformationForm(settings, systemInfoMenu.Text ?? string.Empty, openProjectPage);
+                form.FormClosed += (sender, e) => informationForm = null;
+                informationForm = form;
+                form.Show();
+                return;
+            }
+
+            if (informationForm.WindowState == FormWindowState.Minimized)
+            {
+                informationForm.WindowState = FormWindowState.Normal;
+            }
+            informationForm.Activate();
+        }
+#endif
 
         private static void HandleMenuItemSelection<T>(
             ToolStripMenuItem parentMenu,
@@ -321,7 +364,7 @@ namespace RunCat365
                     bitmaps.Add(bitmap);
                 }
             }
-            ReplaceIconList(bitmaps, ResolveTheme(systemTheme, manualTheme));
+            ReplaceIconList(bitmaps, ResolveTheme(systemTheme, manualTheme), enlargeCat: runner == Runner.Cat);
         }
 
         internal void SetCustomIcons(List<Bitmap> frames, Theme systemTheme, Theme manualTheme)
@@ -339,12 +382,14 @@ namespace RunCat365
 
         internal bool HasActiveCustomIcons => customRunnerSourceFrames is not null;
 
-        private void ReplaceIconList(IList<Bitmap> frames, Theme theme)
+        private void ReplaceIconList(IList<Bitmap> frames, Theme theme, bool enlargeCat = false)
         {
             var color = theme.GetContrastColor();
             var list = new List<Icon>(frames.Count);
-            foreach (var frame in frames)
+            foreach (var sourceFrame in frames)
             {
+                using var enlarged = enlargeCat ? EnlargeCatFrame(sourceFrame) : null;
+                var frame = enlarged ?? sourceFrame;
                 if (theme == Theme.Light)
                 {
                     list.Add(frame.ToIcon());
@@ -371,6 +416,17 @@ namespace RunCat365
             }
 
             foreach (var icon in oldIcons) icon.Dispose();
+        }
+
+        private static Bitmap EnlargeCatFrame(Bitmap frame)
+        {
+            // The tray cat already fills the width. Stretch only around the shared vertical center.
+            var enlarged = new Bitmap(32, 32, PixelFormat.Format32bppArgb);
+            using var graphics = Graphics.FromImage(enlarged);
+            graphics.InterpolationMode = InterpolationMode.Bilinear;
+            graphics.PixelOffsetMode = PixelOffsetMode.Half;
+            graphics.DrawImage(frame, new Rectangle(0, -2, 32, 36), 0, 0, 32, 32, GraphicsUnit.Pixel);
+            return enlarged;
         }
 
         private void ClearCustomRunnerSourceFrames()
@@ -460,6 +516,9 @@ namespace RunCat365
         internal void SetSystemInfoMenuText(string text)
         {
             systemInfoMenu.Text = text;
+#if WINUI_TRAY_PROTOTYPE
+            informationForm?.SetSystemInfo(text);
+#endif
         }
 
         internal void SetNotifyIconText(string text)
@@ -490,6 +549,9 @@ namespace RunCat365
 
                 ClearCustomRunnerSourceFrames();
 
+#if WINUI_TRAY_PROTOTYPE
+                informationForm?.Dispose();
+#endif
                 if (notifyIcon is not null)
                 {
                     notifyIcon.ContextMenuStrip?.Dispose();

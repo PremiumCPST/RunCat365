@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - Respond in the same language the user is writing in.
 - Commit to Git only when instructed.
 - If multiple requirements are given in a single instruction, divide the commits into appropriate sizes/granularities.
-- When creating a pull request, use the `.claude/skills/create-pr` skill so the project's `.github/pull_request_template.md` is followed.
+- When creating a pull request, use the [fork maintenance guide](.skill/SKILL.md#review-and-releases) so the project's `.github/pull_request_template.md` is followed.
 
 ## Project Overview
 
@@ -39,7 +39,7 @@ Windows Forms application (.NET 9.0 / C#) distributed via the Microsoft Store. R
 
 - Localized strings live in `Properties/Strings.resx` (English default) and sibling `Properties/Strings.{locale}.resx` files. Any new string must be added to every variant.
 - Per-locale font and culture settings live in `SupportedLanguage.cs`.
-- When adding a brand-new locale (not just new strings), follow the `.claude/skills/add-locale` skill.
+- When adding a brand-new locale (not just new strings), follow the [localization guide](.skill/SKILL.md#localization).
 
 ## Coding Rules
 

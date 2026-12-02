@@ -226,6 +226,15 @@ namespace RunCat365.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Shiba Inu.
+        /// </summary>
+        internal static string Runner_Shiba {
+            get {
+                return ResourceManager.GetString("Runner_Shiba", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Dark.
         /// </summary>
         internal static string Theme_Dark {
@@ -294,6 +303,33 @@ namespace RunCat365.Properties {
         internal static string SystemInfo_Available {
             get {
                 return ResourceManager.GetString("SystemInfo_Available", resourceCulture);
+            }
+        }
+
+        internal static string Menu_About {
+            get {
+                return ResourceManager.GetString("Menu_About", resourceCulture);
+            }
+        }
+
+        internal static string About_AIAssisted {
+            get {
+                return ResourceManager.GetString("About_AIAssisted", resourceCulture);
+            }
+        }
+
+        internal static string About_Upstream {
+            get {
+                return ResourceManager.GetString("About_Upstream", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Global activity.
+        /// </summary>
+        internal static string SystemInfo_Global {
+            get {
+                return ResourceManager.GetString("SystemInfo_Global", resourceCulture);
             }
         }
 

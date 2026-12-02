@@ -1,4 +1,4 @@
-﻿// Copyright 2025 Takuto Nakamura
+// Copyright 2025 Takuto Nakamura
 //
 //    Licensed under the Apache License, Version 2.0 (the "License");
 //    you may not use this file except in compliance with the License.
@@ -16,6 +16,57 @@ namespace RunCat365
 {
     internal class ContextMenuRenderer : ToolStripProfessionalRenderer
     {
+        private const int MENU_HORIZONTAL_PADDING = 8;
+        internal ContextMenuRenderer() : base(new ProfessionalColorTable { UseSystemColors = true })
+        {
+            RoundedEdges = true;
+        }
+
+        protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
+        {
+            using var brush = new SolidBrush(SystemColors.Window);
+            e.Graphics.FillRectangle(brush, e.AffectedBounds);
+        }
+
+        protected override void OnRenderImageMargin(ToolStripRenderEventArgs e)
+        {
+            if (e.ToolStrip is ToolStripDropDown)
+            {
+                return;
+            }
+
+            base.OnRenderImageMargin(e);
+        }
+
+        protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
+        {
+            if (e.Item.Selected)
+            {
+                var bounds = new Rectangle(
+                    MENU_HORIZONTAL_PADDING,
+                    1,
+                    Math.Max(0, e.Item.Width - MENU_HORIZONTAL_PADDING * 2),
+                    Math.Max(0, e.Item.Bounds.Height - 2)
+                );
+
+                using var brush = new SolidBrush(SystemColors.Highlight);
+                e.Graphics.FillRectangle(brush, bounds);
+            }
+            else if (e.Item.Pressed)
+            {
+                using var brush = new SolidBrush(SystemColors.Control);
+                e.Graphics.FillRectangle(brush, new Rectangle(Point.Empty, e.Item.Size));
+            }
+        }
+
+        protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e)
+        {
+            var x = Math.Min(MENU_HORIZONTAL_PADDING, e.Item.Width / 2);
+            var y = e.Item.Height / 2;
+            using var pen = new Pen(SystemColors.ControlDark);
+            e.Graphics.DrawLine(pen, x, y, e.Item.Width - x, y);
+        }
+
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
         {
             if (!string.IsNullOrEmpty(e.Text) && e.Item is CustomToolStripMenuItem item)
@@ -27,7 +78,7 @@ namespace RunCat365
                     e.Text,
                     e.TextFont,
                     textRectangle,
-                    item.ForeColor,
+                    !item.Enabled ? SystemColors.GrayText : item.Selected ? SystemColors.HighlightText : SystemColors.MenuText,
                     item.Flags()
                 );
             }
@@ -35,6 +86,15 @@ namespace RunCat365
             {
                 base.OnRenderItemText(e);
             }
+        }
+
+        protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e)
+        {
+            var arrowColor = e.Item?.Selected == true ? SystemColors.HighlightText : SystemColors.MenuText;
+            var originalColor = e.ArrowColor;
+            e.ArrowColor = arrowColor;
+            base.OnRenderArrow(e);
+            e.ArrowColor = originalColor;
         }
     }
 }

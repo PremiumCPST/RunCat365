@@ -70,6 +70,7 @@ namespace RunCat365
         private int ticksSinceLastRefresh;
 
         internal bool IsAvailable => counters is not null;
+        internal float? LatestMaximum { get; private set; }
 
         internal GPURepository()
         {
@@ -78,6 +79,7 @@ namespace RunCat365
 
         internal void Update()
         {
+            LatestMaximum = null;
             if (counters is null) return;
 
             ticksSinceLastRefresh += 1;
@@ -96,6 +98,7 @@ namespace RunCat365
                 Maximum = Math.Min(100, values.Max())
             };
 
+            LatestMaximum = gpuInfo.Maximum;
             gpuInfoList.Add(gpuInfo);
             if (GPU_INFO_LIST_LIMIT_SIZE < gpuInfoList.Count)
             {

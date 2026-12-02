@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><defs><mask id="eye"><rect width="64" height="64" fill="white"/><circle cx="53" cy="21" r="1.7" fill="black"/></mask></defs><g fill="#111111" mask="url(#eye)">
+<path d="M25 29 C24 31 27 36 27 38 L30 48 Q31 50 29 50 L26 50 Q25 49 26 47 L22 30 Z"/><path d="M21 29 C20 31 18 36 18 38 L15 49 Q16 51 14 51 L11 51 Q10 50 11 48 L18 30 Z"/><path d="M39 28 C40 30 43 37 43 39 L45 49 Q46 51 44 51 L40 51 Q39 50 40 48 L36 29 Z"/><path d="M35 28 C36 30 34 36 34 38 L32 48 Q33 50 31 50 L27 50 Q26 49 27 47 L32 29 Z"/>
+<path d="M18 28 C13 27 11 24 12 20 C13 16 16 13 20 13 C24 13 27 16 27 20 C27 24 24 26 21 24 C19 23 20 20 22 20 C23 20 24 21 24 22 C26 19 23 16 20 16 C17 16 15 18 15 21 C15 24 17 26 20 27 Z" transform="translate(0 0)"/>
+<path d="M17 28 C18 23 22 21 28 21 C33 21 37 19 39 16 C42 12 48 12 53 15 L58 19 C60 21 61 24 60 27 C59 30 56 31 52 30 L47 29 C43 33 37 35 30 35 C24 35 19 33 16 31 Z" transform="translate(0 0)"/>
+<path d="M38 18 L40 5 Q41 3 43 6 L49 15 Z" transform="translate(0 0)"/><path d="M48 16 L54 6 Q56 4 57 7 L58 21 Z" transform="translate(0 0)"/>
+<path d="M55 26 Q58 23 60 24 Q61 25 59 27 Q57 29 54 28 Z" transform="translate(0 0)"/></g></svg>

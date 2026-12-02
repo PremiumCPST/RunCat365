@@ -174,6 +174,9 @@
   <data name="Runner_Horse" xml:space="preserve">
     <value>Horse</value>
   </data>
+  <data name="Runner_Shiba" xml:space="preserve">
+    <value>Shiba Inu</value>
+  </data>
   <data name="Message_AppLaunched" xml:space="preserve">
     <value>App has launched. If the icon is not on the taskbar, it has been omitted, so please move it manually and pin it.</value>
   </data>
@@ -209,6 +212,9 @@
   </data>
   <data name="SystemInfo_Maximum" xml:space="preserve">
     <value>Maximum</value>
+  </data>
+  <data name="SystemInfo_Global" xml:space="preserve">
+    <value>Global activity</value>
   </data>
   <data name="SystemInfo_Memory" xml:space="preserve">
     <value>Memory</value>
@@ -299,5 +305,14 @@
   </data>
   <data name="CustomRunner_PreviewSpeed" xml:space="preserve">
     <value>Preview Speed:</value>
+  </data>
+  <data name="Menu_About" xml:space="preserve">
+    <value>About</value>
+  </data>
+  <data name="About_AIAssisted" xml:space="preserve">
+    <value>Developed with AI assistance</value>
+  </data>
+  <data name="About_Upstream" xml:space="preserve">
+    <value>Original RunCat365 project</value>
   </data>
 </root>

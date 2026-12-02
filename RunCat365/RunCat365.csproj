@@ -28,6 +28,20 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(RunCatWinUIPrototype)' == 'true'">
+    <DefineConstants>$(DefineConstants);WINUI_TRAY_PROTOTYPE</DefineConstants>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(RunCatWinUIPrototype)' == 'true'">
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.0" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(RunCatWinUIPrototype)' != 'true'">
+    <Compile Remove="TrayInformationForm.cs;TrayXamlApplication.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <Content Include="resources\app_icon.ico" />
   </ItemGroup>
