@@ -29,6 +29,7 @@ namespace RunCat365;
 internal sealed class TrayInformationWindow : XamlWindow
 {
     private readonly Grid systemInfoCards = new();
+    private int renderedSystemInfoColumnCount;
     private readonly List<Action> refreshSettings = [];
     private readonly List<(string Title, string Summary, List<string> Details)> systemInfoSections = [];
     private readonly Dictionary<string, UIElement> pages = [];
@@ -76,7 +77,6 @@ internal sealed class TrayInformationWindow : XamlWindow
         var content = new Border
         {
             Padding = new Thickness(8),
-            MaxWidth = 1040,
             HorizontalAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Stretch,
             Child = pageHost,
         };
@@ -110,7 +110,6 @@ internal sealed class TrayInformationWindow : XamlWindow
         {
             Padding = new Thickness(32, 28, 32, 32),
             Spacing = 24,
-            MaxWidth = 980,
             HorizontalAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Stretch,
         };
         layout.Children.Add(new TextBlock
@@ -123,6 +122,8 @@ internal sealed class TrayInformationWindow : XamlWindow
         return new ScrollViewer
         {
             HorizontalAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Stretch,
+            VerticalContentAlignment = VerticalAlignment.Top,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             HorizontalScrollMode = ScrollMode.Disabled,
             Content = layout,
@@ -396,16 +397,19 @@ internal sealed class TrayInformationWindow : XamlWindow
             systemInfoSections.Add((Strings.Menu_Information, string.Empty, text.Split('\n', StringSplitOptions.RemoveEmptyEntries).ToList()));
         }
 
-        RenderSystemInfoCards();
+        RenderSystemInfoCards(forceRefresh: true);
     }
 
-    private void RenderSystemInfoCards()
+    private void RenderSystemInfoCards(bool forceRefresh = false)
     {
+        var columns = systemInfoCards.ActualWidth < 560 ? 1 : 2;
+        if (!forceRefresh && columns == renderedSystemInfoColumnCount) return;
+        renderedSystemInfoColumnCount = columns;
+
         systemInfoCards.Children.Clear();
         systemInfoCards.RowDefinitions.Clear();
         systemInfoCards.ColumnDefinitions.Clear();
         systemInfoCards.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var columns = systemInfoCards.ActualWidth < 560 ? 1 : 2;
         if (columns == 2)
             systemInfoCards.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         systemInfoCards.ColumnSpacing = 12;
