@@ -1,4 +1,4 @@
-﻿// Copyright 2025 Takuto Nakamura
+// Copyright 2025 Takuto Nakamura
 //
 //    Licensed under the Apache License, Version 2.0 (the "License");
 //    you may not use this file except in compliance with the License.
@@ -26,6 +26,7 @@ namespace RunCat365
 
         private readonly CustomRunnerRepository repository;
         private readonly Action<string> onCustomRunnerDeleted;
+        private readonly Palette palette;
         private readonly string fontFamily;
         private readonly Font tileLabelFont;
         private readonly ToolTip toolTip = new();
@@ -47,11 +48,13 @@ namespace RunCat365
 
         internal CustomRunnerForm(
             CustomRunnerRepository repository,
-            Action<string> onCustomRunnerDeleted
+            Action<string> onCustomRunnerDeleted,
+            Theme theme
         )
         {
             this.repository = repository;
             this.onCustomRunnerDeleted = onCustomRunnerDeleted;
+            palette = new Palette(theme, SystemInformation.HighContrast);
             fontFamily = SupportedLanguageExtension.GetCurrentLanguage().GetFontName();
             tileLabelFont = new Font(fontFamily, 7.5F);
 
@@ -84,8 +87,8 @@ namespace RunCat365
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
-            BackColor = Palette.FormBackground;
-            ForeColor = Palette.TextPrimary;
+            BackColor = palette.FormBackground;
+            ForeColor = palette.TextPrimary;
             Padding = new Padding(20);
         }
 
@@ -119,15 +122,15 @@ namespace RunCat365
         {
             var listLabel = CreateLabel(
                 Strings.CustomRunner_AddedRunners,
-                9F, FontStyle.Bold, Palette.TextSecondary
+                9F, FontStyle.Bold, palette.TextSecondary
             );
             listLabel.Margin = new Padding(0, 0, 0, 4);
 
             runnerListBox = new ListBox
             {
                 MinimumSize = new Size(160, 200),
-                BackColor = Palette.ControlBackground,
-                ForeColor = Palette.TextPrimary,
+                BackColor = palette.ControlBackground,
+                ForeColor = palette.TextPrimary,
                 Font = new Font(fontFamily, 9F),
                 BorderStyle = BorderStyle.FixedSingle,
                 IntegralHeight = false,
@@ -138,8 +141,8 @@ namespace RunCat365
             deleteButton = CreateIconColoredButton(
                 "×",
                 new Size(32, 28),
-                Palette.DangerRed,
-                Palette.DangerBorder,
+                palette.DangerRed,
+                palette.DangerBorder,
                 Strings.CustomRunner_Delete,
                 initiallyEnabled: false
             );
@@ -165,12 +168,12 @@ namespace RunCat365
             return column;
         }
 
-        private static Panel BuildVerticalSeparator()
+        private Panel BuildVerticalSeparator()
         {
             return new Panel
             {
                 Width = 1,
-                BackColor = Palette.BorderAccent,
+                BackColor = palette.BorderAccent,
                 Anchor = AnchorStyles.Top | AnchorStyles.Bottom,
                 Margin = new Padding(12, 0, 12, 0)
             };
@@ -194,7 +197,7 @@ namespace RunCat365
         {
             var nameLabel = CreateLabel(
                 Strings.CustomRunner_Name,
-                9F, FontStyle.Regular, Palette.TextSecondary
+                9F, FontStyle.Regular, palette.TextSecondary
             );
             nameLabel.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             nameLabel.TextAlign = ContentAlignment.MiddleRight;
@@ -203,8 +206,8 @@ namespace RunCat365
             nameTextBox = new TextBox
             {
                 MinimumSize = new Size(280, 24),
-                BackColor = Palette.ControlBackground,
-                ForeColor = Palette.TextPrimary,
+                BackColor = palette.ControlBackground,
+                ForeColor = palette.TextPrimary,
                 Font = new Font(fontFamily, 9F),
                 BorderStyle = BorderStyle.FixedSingle,
                 MaxLength = RUNNER_NAME_MAX_LENGTH,
@@ -214,7 +217,7 @@ namespace RunCat365
 
             var requirementsCaption = CreateLabel(
                 Strings.CustomRunner_RequirementsLabel,
-                9F, FontStyle.Regular, Palette.TextSecondary
+                9F, FontStyle.Regular, palette.TextSecondary
             );
             requirementsCaption.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             requirementsCaption.TextAlign = ContentAlignment.MiddleRight;
@@ -222,13 +225,13 @@ namespace RunCat365
 
             var requirementsContent = CreateLabel(
                 Strings.CustomRunner_Requirements,
-                9F, FontStyle.Regular, Palette.TextMuted
+                9F, FontStyle.Regular, palette.TextMuted
             );
             requirementsContent.Margin = new Padding(0, 0, 0, 8);
 
             var framesCaption = CreateLabel(
                 Strings.CustomRunner_FramesLabel,
-                9F, FontStyle.Regular, Palette.TextSecondary
+                9F, FontStyle.Regular, palette.TextSecondary
             );
             framesCaption.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             framesCaption.TextAlign = ContentAlignment.MiddleRight;
@@ -240,7 +243,7 @@ namespace RunCat365
 
             var previewCaption = CreateLabel(
                 Strings.CustomRunner_Preview,
-                9F, FontStyle.Regular, Palette.TextSecondary
+                9F, FontStyle.Regular, palette.TextSecondary
             );
             previewCaption.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             previewCaption.TextAlign = ContentAlignment.MiddleRight;
@@ -253,8 +256,8 @@ namespace RunCat365
             saveButton = CreateColoredButton(
                 Strings.CustomRunner_Save,
                 new Size(85, 30),
-                Palette.AccentBlue,
-                Palette.AccentBlueBorder,
+                palette.AccentBlue,
+                palette.AccentBlueBorder,
                 bold: true,
                 initiallyEnabled: false
             );
@@ -294,11 +297,13 @@ namespace RunCat365
             {
                 MinimumSize = new Size(350, 280),
                 AutoScroll = true,
-                BackColor = Palette.FramePanelBackground,
+                BackColor = palette.FramePanelBackground,
                 BorderStyle = BorderStyle.FixedSingle,
                 WrapContents = true,
                 AllowDrop = true,
                 Anchor = AnchorStyles.Left | AnchorStyles.Right,
+                AccessibleName = Strings.CustomRunner_FramesLabel,
+                AccessibleRole = AccessibleRole.List,
                 Margin = new Padding(0, 0, 0, 4)
             };
             framePanel.DragEnter += FrameDragOver;
@@ -354,7 +359,7 @@ namespace RunCat365
             previewView = new FrameAnimationView
             {
                 Size = new Size(64, 64),
-                BackColor = Palette.FramePanelBackground,
+                BackColor = palette.FramePanelBackground,
                 FrameIntervalMs = PREVIEW_INITIAL_INTERVAL_MS,
                 Anchor = AnchorStyles.None,
                 Margin = new Padding(0, 0, 12, 0)
@@ -441,13 +446,17 @@ namespace RunCat365
                 MinimumSize = size,
                 Padding = new Padding(0),
                 FlatStyle = FlatStyle.Flat,
-                BackColor = Palette.ButtonBackground,
-                ForeColor = Palette.TextPrimary,
+                BackColor = palette.ButtonBackground,
+                ForeColor = palette.TextPrimary,
+                AccessibleName = tooltipText,
+                AccessibleDescription = tooltipText,
+                AccessibleDefaultActionDescription = tooltipText,
+                AccessibleRole = AccessibleRole.PushButton,
                 Font = new Font("Segoe UI", 11F, FontStyle.Regular),
                 Cursor = Cursors.Hand,
                 Enabled = initiallyEnabled
             };
-            button.FlatAppearance.BorderColor = Palette.BorderAccent;
+            button.FlatAppearance.BorderColor = palette.BorderAccent;
             toolTip.SetToolTip(button, tooltipText);
             return button;
         }
@@ -470,7 +479,11 @@ namespace RunCat365
                 Padding = new Padding(0),
                 FlatStyle = FlatStyle.Flat,
                 BackColor = backColor,
-                ForeColor = Palette.TextPrimary,
+                ForeColor = palette.TextPrimary,
+                AccessibleName = tooltipText,
+                AccessibleDescription = tooltipText,
+                AccessibleDefaultActionDescription = tooltipText,
+                AccessibleRole = AccessibleRole.PushButton,
                 Font = new Font("Segoe UI", 11F, FontStyle.Regular),
                 Cursor = Cursors.Hand,
                 Enabled = initiallyEnabled
@@ -498,7 +511,7 @@ namespace RunCat365
                 Padding = new Padding(14, 4, 14, 4),
                 FlatStyle = FlatStyle.Flat,
                 BackColor = backColor,
-                ForeColor = Palette.TextPrimary,
+                ForeColor = backColor == palette.AccentBlue ? palette.AccentText : palette.TextPrimary,
                 Font = new Font(fontFamily, bold ? 9F : 8.5F, bold ? FontStyle.Bold : FontStyle.Regular),
                 Cursor = Cursors.Hand,
                 Enabled = initiallyEnabled
@@ -562,7 +575,7 @@ namespace RunCat365
                 Title = Strings.CustomRunner_AddFrames
             };
 
-            if (dialog.ShowDialog() != DialogResult.OK) return;
+            if (dialog.ShowDialog(this) != DialogResult.OK) return;
 
             var sortedFiles = dialog.FileNames.OrderBy(f => f).ToArray();
             foreach (var file in sortedFiles)
@@ -637,7 +650,7 @@ namespace RunCat365
             {
                 Size = new Size(70, 76),
                 Margin = new Padding(4),
-                BackColor = frameIndex == selectedFrameIndex ? Palette.SelectionHighlight : Color.Transparent,
+                BackColor = frameIndex == selectedFrameIndex ? palette.SelectionHighlight : Color.Transparent,
                 Cursor = Cursors.SizeAll
             };
 
@@ -647,7 +660,7 @@ namespace RunCat365
                 Location = new Point(11, 0),
                 SizeMode = PictureBoxSizeMode.Zoom,
                 Image = recoloredFrames[frameIndex],
-                BackColor = Palette.FrameThumbnailBackground,
+                BackColor = palette.FrameThumbnailBackground,
                 Cursor = Cursors.SizeAll
             };
 
@@ -657,7 +670,7 @@ namespace RunCat365
                 Size = new Size(70, 18),
                 Location = new Point(0, 52),
                 TextAlign = ContentAlignment.TopCenter,
-                ForeColor = Palette.TextThumbnailIndex,
+                ForeColor = palette.TextThumbnailIndex,
                 Font = tileLabelFont,
                 Cursor = Cursors.SizeAll
             };
@@ -845,31 +858,66 @@ namespace RunCat365
             UpdateFrameActionButtons();
         }
 
-        private static class Palette
+        private sealed class Palette
         {
-            internal static readonly Color FormBackground = Color.FromArgb(45, 45, 45);
-            internal static readonly Color ControlBackground = Color.FromArgb(60, 60, 60);
-            internal static readonly Color ButtonBackground = Color.FromArgb(70, 70, 70);
-            internal static readonly Color BorderAccent = Color.FromArgb(100, 100, 100);
-            internal static readonly Color FramePanelBackground = Color.FromArgb(55, 55, 55);
-            internal static readonly Color FrameThumbnailBackground = Color.FromArgb(40, 40, 40);
-            internal static readonly Color SelectionHighlight = Color.FromArgb(75, 95, 125);
-            internal static readonly Color TextPrimary = Color.White;
-            internal static readonly Color TextSecondary = Color.FromArgb(200, 200, 200);
-            internal static readonly Color TextMuted = Color.FromArgb(150, 150, 150);
-            internal static readonly Color TextThumbnailIndex = Color.FromArgb(170, 170, 170);
-            internal static readonly Color DangerRed = Color.FromArgb(120, 40, 40);
-            internal static readonly Color DangerBorder = Color.FromArgb(150, 60, 60);
-            internal static readonly Color AccentBlue = Color.FromArgb(50, 90, 160);
-            internal static readonly Color AccentBlueBorder = Color.FromArgb(70, 120, 200);
+            internal Palette(Theme theme, bool highContrast)
+            {
+                var dark = theme == Theme.Dark;
+                FormBackground = highContrast ? SystemColors.Control : dark
+                    ? Color.FromArgb(32, 32, 32) : Color.FromArgb(247, 248, 250);
+                ControlBackground = highContrast ? SystemColors.Window : dark
+                    ? Color.FromArgb(44, 44, 44) : Color.White;
+                ButtonBackground = highContrast ? SystemColors.Control : dark
+                    ? Color.FromArgb(52, 52, 52) : Color.White;
+                BorderAccent = highContrast ? SystemColors.ControlDark : dark
+                    ? Color.FromArgb(88, 88, 88) : Color.FromArgb(205, 210, 216);
+                // Keep white runner silhouettes distinct on both normal light and dark themes.
+                FramePanelBackground = highContrast && IsBright(SystemColors.Window)
+                    ? Color.Black : highContrast ? SystemColors.Window : Color.FromArgb(47, 49, 52);
+                FrameThumbnailBackground = highContrast && IsBright(SystemColors.Window)
+                    ? Color.Black : highContrast ? SystemColors.Window : Color.FromArgb(37, 39, 42);
+                SelectionHighlight = highContrast ? SystemColors.Highlight : dark
+                    ? Color.FromArgb(58, 76, 98) : Color.FromArgb(226, 238, 250);
+                TextPrimary = highContrast ? SystemColors.ControlText : dark
+                    ? Color.FromArgb(242, 242, 242) : Color.FromArgb(32, 32, 32);
+                TextSecondary = highContrast ? SystemColors.ControlText : dark
+                    ? Color.FromArgb(205, 205, 205) : Color.FromArgb(76, 80, 85);
+                TextMuted = highContrast ? SystemColors.GrayText : dark
+                    ? Color.FromArgb(175, 175, 175) : Color.FromArgb(89, 94, 100);
+                TextThumbnailIndex = highContrast ? SystemColors.HighlightText : Color.FromArgb(230, 230, 230);
+                DangerRed = highContrast ? SystemColors.Control : dark
+                    ? Color.FromArgb(84, 43, 43) : Color.FromArgb(255, 242, 240);
+                DangerBorder = highContrast ? SystemColors.ControlDark : dark
+                    ? Color.FromArgb(135, 72, 72) : Color.FromArgb(198, 72, 64);
+                AccentBlue = highContrast ? SystemColors.Highlight : dark
+                    ? Color.FromArgb(48, 78, 112) : Color.FromArgb(220, 235, 250);
+                AccentBlueBorder = highContrast ? SystemColors.Highlight : Color.FromArgb(15, 108, 189);
+                AccentText = highContrast ? SystemColors.HighlightText : dark
+                    ? Color.White : Color.FromArgb(15, 54, 89);
+            }
+
+            private static bool IsBright(Color color) => color.R + color.G + color.B > 384;
+
+            internal Color FormBackground { get; }
+            internal Color ControlBackground { get; }
+            internal Color ButtonBackground { get; }
+            internal Color BorderAccent { get; }
+            internal Color FramePanelBackground { get; }
+            internal Color FrameThumbnailBackground { get; }
+            internal Color SelectionHighlight { get; }
+            internal Color TextPrimary { get; }
+            internal Color TextSecondary { get; }
+            internal Color TextMuted { get; }
+            internal Color TextThumbnailIndex { get; }
+            internal Color DangerRed { get; }
+            internal Color DangerBorder { get; }
+            internal Color AccentBlue { get; }
+            internal Color AccentBlueBorder { get; }
+            internal Color AccentText { get; }
         }
 
         private sealed class ThemedButton : Button
         {
-            private static readonly Color DisabledBackColor = Color.FromArgb(58, 58, 58);
-            private static readonly Color DisabledForeColor = Color.FromArgb(145, 145, 145);
-            private static readonly Color DisabledBorderColor = Color.FromArgb(82, 82, 82);
-
             protected override void OnEnabledChanged(EventArgs e)
             {
                 base.OnEnabledChanged(e);
@@ -879,21 +927,27 @@ namespace RunCat365
 
             protected override void OnPaint(PaintEventArgs e)
             {
-                var backColor = Enabled ? BackColor : DisabledBackColor;
-                var foreColor = Enabled ? ForeColor : DisabledForeColor;
-                var borderColor = Enabled ? FlatAppearance.BorderColor : DisabledBorderColor;
+                var darkSurface = BackColor.GetBrightness() < 0.5F;
+                var backColor = Enabled ? BackColor : SystemInformation.HighContrast
+                    ? SystemColors.Control : darkSurface ? Color.FromArgb(58, 58, 58) : Color.FromArgb(239, 240, 242);
+                var foreColor = Enabled ? ForeColor : SystemInformation.HighContrast
+                    ? SystemColors.GrayText : darkSurface ? Color.FromArgb(170, 170, 170) : Color.FromArgb(101, 105, 110);
+                var borderColor = Enabled ? FlatAppearance.BorderColor : SystemInformation.HighContrast
+                    ? SystemColors.ControlDark : darkSurface ? Color.FromArgb(82, 82, 82) : Color.FromArgb(205, 210, 216);
 
                 using var backBrush = new SolidBrush(backColor);
                 using var borderPen = new Pen(borderColor);
                 e.Graphics.FillRectangle(backBrush, ClientRectangle);
                 e.Graphics.DrawRectangle(borderPen, 0, 0, Width - 1, Height - 1);
 
-                var textSize = TextRenderer.MeasureText(e.Graphics, Text, Font, ClientSize, TextFormatFlags.NoPadding);
-                var location = new Point(
-                    (Width - textSize.Width) / 2,
-                    (Height - textSize.Height) / 2
+                TextRenderer.DrawText(
+                    e.Graphics, Text, Font, ClientRectangle, foreColor,
+                    TextFormatFlags.NoPadding | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter
                 );
-                TextRenderer.DrawText(e.Graphics, Text, Font, location, foreColor, TextFormatFlags.NoPadding);
+                if (Focused && ShowFocusCues)
+                {
+                    ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(ClientRectangle, -4, -4), foreColor, backColor);
+                }
             }
         }
     }

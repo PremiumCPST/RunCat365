@@ -164,7 +164,8 @@ namespace RunCat365
 
             var customRunnersMenu = new CustomToolStripMenuItem(Strings.Menu_CustomRunners);
             customRunnersMenu.Click += (sender, e) => ShowOrActivateCustomRunnerWindow(
-                customRunnerRepository, onCustomRunnerDeleted
+                customRunnerRepository, onCustomRunnerDeleted,
+                ResolveTheme(getSystemTheme(), getManualTheme())
             );
 
             var endlessGameMenu = new CustomToolStripMenuItem(Strings.Menu_EndlessGame);
@@ -498,12 +499,13 @@ namespace RunCat365
 
         private void ShowOrActivateCustomRunnerWindow(
             CustomRunnerRepository repository,
-            Action<string> onCustomRunnerDeleted
+            Action<string> onCustomRunnerDeleted,
+            Theme theme
         )
         {
             if (customRunnerForm is null)
             {
-                customRunnerForm = new CustomRunnerForm(repository, onCustomRunnerDeleted);
+                customRunnerForm = new CustomRunnerForm(repository, onCustomRunnerDeleted, theme);
                 customRunnerForm.FormClosed += (sender, e) =>
                 {
                     customRunnerForm = null;
