@@ -41,7 +41,7 @@ internal sealed class TrayInformationWindow : XamlWindow
     private readonly Grid pageHost = new();
     private readonly TextBlock appName = new();
     private readonly TextBlock informationStatus = new() { TextWrapping = TextWrapping.Wrap };
-    private readonly InfoBar settingsError = new() { Severity = InfoBarSeverity.Error, IsClosable = true };
+    private readonly TextBlock settingsError = new() { Visibility = Visibility.Collapsed, TextWrapping = TextWrapping.Wrap };
     private readonly SolidColorBrush cardFill = new();
     private readonly SolidColorBrush cardStroke = new();
     private string? latestSystemInfo;
@@ -263,9 +263,10 @@ internal sealed class TrayInformationWindow : XamlWindow
         }
         var runners = new XamlButton { Content = Strings.Menu_CustomRunners, Margin = new Thickness(0, 8, 0, 0) };
         runners.Click += (_, _) => openCustomRunners();
-        settingsError.Message = Strings.Settings_ApplyFailed;
-        rows.Children.Add(runners);
+        settingsError.Text = Strings.Settings_ApplyFailed;
+        AutomationProperties.SetLiveSetting(settingsError, AutomationLiveSetting.Polite);
         rows.Children.Add(settingsError);
+        rows.Children.Add(runners);
         return rows;
     }
 
@@ -380,7 +381,12 @@ internal sealed class TrayInformationWindow : XamlWindow
         if (updatingSettings || checkBox.IsChecked == setting.Checked) return;
         var requested = checkBox.IsChecked;
         setting.PerformClick();
-        settingsError.IsOpen = requested != setting.Checked;
+        var failed = requested != setting.Checked;
+        settingsError.Visibility = failed ? Visibility.Visible : Visibility.Collapsed;
+        if (failed)
+        {
+            FrameworkElementAutomationPeer.CreatePeerForElement(settingsError)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        }
         RefreshSettings();
     }
 
