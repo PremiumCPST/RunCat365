@@ -118,5 +118,17 @@ namespace RunCat365.Properties {
                 this["CustomRunnerName"] = value;
             }
         }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool AnimationPaused {
+            get {
+                return ((bool)(this["AnimationPaused"]));
+            }
+            set {
+                this["AnimationPaused"] = value;
+            }
+        }
     }
 }

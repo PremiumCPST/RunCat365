@@ -77,7 +77,6 @@ namespace RunCat365
         private const int REFRESH_INTERVAL_TICKS = 30;
 
         private readonly TemperaturePerformanceCounters? counters;
-        private TemperatureInfo? temperatureInfo;
         private int ticksSinceLastRefresh;
 
         internal bool IsAvailable => counters is not null;
@@ -87,9 +86,9 @@ namespace RunCat365
             counters = TemperaturePerformanceCounters.TryCreate();
         }
 
-        internal void Update()
+        internal TemperatureInfo? Sample()
         {
-            if (counters is null) return;
+            if (counters is null) return null;
 
             ticksSinceLastRefresh += 1;
             if (REFRESH_INTERVAL_TICKS <= ticksSinceLastRefresh)
@@ -102,24 +101,19 @@ namespace RunCat365
             var temperaturesCelsius = new List<float>(rawValues.Count);
             foreach (var temperatureKelvin in rawValues)
             {
-                if (temperatureKelvin <= 0) continue;
+                if (!float.IsFinite(temperatureKelvin) || temperatureKelvin <= 0) continue;
                 var temperatureCelsius = temperatureKelvin - KELVIN_TO_CELSIUS_OFFSET;
                 if (temperatureCelsius is < MIN_VALID_TEMPERATURE_CELSIUS or > MAX_VALID_TEMPERATURE_CELSIUS) continue;
                 temperaturesCelsius.Add(temperatureCelsius);
             }
 
-            temperatureInfo = temperaturesCelsius.Count == 0
+            return temperaturesCelsius.Count == 0
                 ? null
                 : new TemperatureInfo
                 {
                     AverageCelsius = temperaturesCelsius.Average(),
                     MaximumCelsius = temperaturesCelsius.Max()
                 };
-        }
-
-        internal TemperatureInfo? Get()
-        {
-            return temperatureInfo;
         }
 
         internal void Close()

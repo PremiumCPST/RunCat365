@@ -563,5 +563,95 @@ namespace RunCat365.Properties {
                 return ResourceManager.GetString("TemperatureUnit_Fahrenheit", resourceCulture);
             }
         }
+
+        internal static string Information_Loading {
+            get {
+                return ResourceManager.GetString("Information_Loading", resourceCulture);
+            }
+        }
+
+        internal static string Information_MetricUnavailable {
+            get {
+                return ResourceManager.GetString("Information_MetricUnavailable", resourceCulture);
+            }
+        }
+
+        internal static string Information_Unavailable {
+            get {
+                return ResourceManager.GetString("Information_Unavailable", resourceCulture);
+            }
+        }
+
+        internal static string About_Fork {
+            get {
+                return ResourceManager.GetString("About_Fork", resourceCulture);
+            }
+        }
+
+        internal static string Menu_OpenRunCat {
+            get {
+                return ResourceManager.GetString("Menu_OpenRunCat", resourceCulture);
+            }
+        }
+
+        internal static string CustomRunner_MoveFrameEarlier {
+            get {
+                return ResourceManager.GetString("CustomRunner_MoveFrameEarlier", resourceCulture);
+            }
+        }
+
+        internal static string CustomRunner_MoveFrameLater {
+            get {
+                return ResourceManager.GetString("CustomRunner_MoveFrameLater", resourceCulture);
+            }
+        }
+
+        internal static string Settings_ApplyFailed {
+            get {
+                return ResourceManager.GetString("Settings_ApplyFailed", resourceCulture);
+            }
+        }
+
+        internal static string Game_Play {
+            get {
+                return ResourceManager.GetString("Game_Play", resourceCulture);
+            }
+        }
+
+        internal static string Information_Details {
+            get {
+                return ResourceManager.GetString("Information_Details", resourceCulture);
+            }
+        }
+
+        internal static string Menu_PauseAnimation {
+            get {
+                return ResourceManager.GetString("Menu_PauseAnimation", resourceCulture);
+            }
+        }
+
+        internal static string Menu_ResumeAnimation {
+            get {
+                return ResourceManager.GetString("Menu_ResumeAnimation", resourceCulture);
+            }
+        }
+
+        internal static string Settings_UseRunner {
+            get {
+                return ResourceManager.GetString("Settings_UseRunner", resourceCulture);
+            }
+        }
+
+        internal static string Settings_RunnerPreviewUnavailable {
+            get {
+                return ResourceManager.GetString("Settings_RunnerPreviewUnavailable", resourceCulture);
+            }
+        }
+
+        internal static string Settings_CustomRunnerOption {
+            get {
+                return ResourceManager.GetString("Settings_CustomRunnerOption", resourceCulture);
+            }
+        }
     }
 }

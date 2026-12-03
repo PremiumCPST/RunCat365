@@ -130,6 +130,7 @@ namespace RunCat365
         private readonly CPUPerformanceCounters? counters;
         private readonly List<CPUInfo> cpuInfoList = [];
         private const int CPU_INFO_LIST_LIMIT_SIZE = 5;
+        private bool hasFreshReading;
 
         internal bool IsAvailable => counters is not null;
 
@@ -138,21 +139,23 @@ namespace RunCat365
             counters = CPUPerformanceCounters.TryCreate();
         }
 
-        internal void Update()
+        internal CPUInfo? Sample()
         {
-            if (counters is null) return;
+            if (counters is null) return null;
+            if (!hasFreshReading) cpuInfoList.Clear();
+            hasFreshReading = false;
 
-            var total = Math.Min(100, counters.Total.NextValue());
-            var user = Math.Min(100, counters.User.NextValue());
-            var kernel = Math.Min(100, counters.Kernel.NextValue());
-            var idle = Math.Max(0, 100 - user - kernel);
+            var total = counters.Total.NextValue();
+            var user = counters.User.NextValue();
+            var kernel = counters.Kernel.NextValue();
+            if (!IsValidPercent(total) || !IsValidPercent(user) || !IsValidPercent(kernel)) return null;
 
             var cpuInfo = new CPUInfo
             {
-                Total = total,
-                User = user,
-                Kernel = kernel,
-                Idle = idle,
+                Total = Math.Min(100, total),
+                User = Math.Min(100, user),
+                Kernel = Math.Min(100, kernel),
+                Idle = Math.Max(0, 100 - user - kernel),
             };
 
             cpuInfoList.Add(cpuInfo);
@@ -160,12 +163,7 @@ namespace RunCat365
             {
                 cpuInfoList.RemoveAt(0);
             }
-        }
-
-        internal CPUInfo Get()
-        {
-            if (cpuInfoList.Count == 0) return new CPUInfo();
-
+            hasFreshReading = true;
             return new CPUInfo
             {
                 Total = cpuInfoList.Average(x => x.Total),
@@ -174,6 +172,8 @@ namespace RunCat365
                 Idle = cpuInfoList.Average(x => x.Idle)
             };
         }
+
+        private static bool IsValidPercent(float value) => float.IsFinite(value) && value >= 0;
 
         internal void Close()
         {

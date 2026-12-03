@@ -315,4 +315,49 @@
   <data name="About_Upstream" xml:space="preserve">
     <value>Proyecto original de RunCat365</value>
   </data>
+  <data name="Information_Loading" xml:space="preserve">
+    <value>Cargando información del sistema…</value>
+  </data>
+  <data name="Information_Unavailable" xml:space="preserve">
+    <value>La información del sistema no está disponible.</value>
+  </data>
+  <data name="About_Fork" xml:space="preserve">
+    <value>Proyecto derivado</value>
+  </data>
+  <data name="Menu_OpenRunCat" xml:space="preserve">
+    <value>Abrir RunCat 365</value>
+  </data>
+  <data name="CustomRunner_MoveFrameEarlier" xml:space="preserve">
+    <value>Mover el fotograma hacia el principio</value>
+  </data>
+  <data name="CustomRunner_MoveFrameLater" xml:space="preserve">
+    <value>Mover el fotograma hacia el final</value>
+  </data>
+  <data name="Settings_ApplyFailed" xml:space="preserve">
+    <value>Windows no pudo aplicar este ajuste.</value>
+  </data>
+  <data name="Game_Play" xml:space="preserve">
+    <value>Jugar</value>
+  </data>
+  <data name="Information_MetricUnavailable" xml:space="preserve">
+    <value>Medición no disponible</value>
+  </data>
+  <data name="Information_Details" xml:space="preserve">
+    <value>Detalles</value>
+  </data>
+  <data name="Menu_PauseAnimation" xml:space="preserve">
+    <value>Pausar animación</value>
+  </data>
+  <data name="Menu_ResumeAnimation" xml:space="preserve">
+    <value>Reanudar animación</value>
+  </data>
+  <data name="Settings_UseRunner" xml:space="preserve">
+    <value>Usar este personaje</value>
+  </data>
+  <data name="Settings_RunnerPreviewUnavailable" xml:space="preserve">
+    <value>Vista previa no disponible.</value>
+  </data>
+  <data name="Settings_CustomRunnerOption" xml:space="preserve">
+    <value>{0} (personalizado)</value>
+  </data>
 </root>

@@ -77,10 +77,11 @@ namespace RunCat365
             counters = GPUPerformanceCounters.TryCreate();
         }
 
-        internal void Update()
+        internal GPUInfo? Sample()
         {
+            if (!LatestMaximum.HasValue) gpuInfoList.Clear();
             LatestMaximum = null;
-            if (counters is null) return;
+            if (counters is null) return null;
 
             ticksSinceLastRefresh += 1;
             if (REFRESH_INTERVAL_TICKS <= ticksSinceLastRefresh)
@@ -90,7 +91,8 @@ namespace RunCat365
             }
 
             var values = counters.ReadValues();
-            if (values.Count == 0) return;
+            values.RemoveAll(value => !float.IsFinite(value) || value < 0);
+            if (values.Count == 0) return null;
 
             var gpuInfo = new GPUInfo
             {
@@ -104,12 +106,6 @@ namespace RunCat365
             {
                 gpuInfoList.RemoveAt(0);
             }
-        }
-
-        internal GPUInfo? Get()
-        {
-            if (counters is null || gpuInfoList.Count == 0) return null;
-
             return new GPUInfo
             {
                 Average = gpuInfoList.Average(x => x.Average),

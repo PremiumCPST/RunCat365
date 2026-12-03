@@ -315,4 +315,49 @@
   <data name="About_Upstream" xml:space="preserve">
     <value>RunCat365 のオリジナルプロジェクト</value>
   </data>
+  <data name="Information_Loading" xml:space="preserve">
+    <value>システム情報を読み込んでいます…</value>
+  </data>
+  <data name="Information_Unavailable" xml:space="preserve">
+    <value>システム情報を利用できません。</value>
+  </data>
+  <data name="About_Fork" xml:space="preserve">
+    <value>フォーク</value>
+  </data>
+  <data name="Menu_OpenRunCat" xml:space="preserve">
+    <value>RunCat 365 を開く</value>
+  </data>
+  <data name="CustomRunner_MoveFrameEarlier" xml:space="preserve">
+    <value>フレームを前に移動</value>
+  </data>
+  <data name="CustomRunner_MoveFrameLater" xml:space="preserve">
+    <value>フレームを後ろに移動</value>
+  </data>
+  <data name="Settings_ApplyFailed" xml:space="preserve">
+    <value>Windows はこの設定を適用できませんでした。</value>
+  </data>
+  <data name="Game_Play" xml:space="preserve">
+    <value>プレイ</value>
+  </data>
+  <data name="Information_MetricUnavailable" xml:space="preserve">
+    <value>測定値を取得できません</value>
+  </data>
+  <data name="Information_Details" xml:space="preserve">
+    <value>詳細</value>
+  </data>
+  <data name="Menu_PauseAnimation" xml:space="preserve">
+    <value>アニメーションを一時停止</value>
+  </data>
+  <data name="Menu_ResumeAnimation" xml:space="preserve">
+    <value>アニメーションを再開</value>
+  </data>
+  <data name="Settings_UseRunner" xml:space="preserve">
+    <value>このランナーを使う</value>
+  </data>
+  <data name="Settings_RunnerPreviewUnavailable" xml:space="preserve">
+    <value>プレビューできません。</value>
+  </data>
+  <data name="Settings_CustomRunnerOption" xml:space="preserve">
+    <value>{0}（カスタム）</value>
+  </data>
 </root>

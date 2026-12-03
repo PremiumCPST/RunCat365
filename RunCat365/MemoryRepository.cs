@@ -47,32 +47,26 @@ namespace RunCat365
 
     internal partial class MemoryRepository
     {
-        private MemoryInfo memoryInfo;
-        internal bool HasFreshReading { get; private set; }
-
-        internal MemoryRepository()
-        {
-            memoryInfo = new MemoryInfo();
-        }
-
-        internal void Update()
+        internal MemoryInfo? Sample()
         {
             var memStatus = new MemoryStatusEx();
             memStatus.dwLength = (uint)Marshal.SizeOf(memStatus);
 
-            HasFreshReading = GlobalMemoryStatusEx(ref memStatus);
-            if (HasFreshReading)
+            if (!GlobalMemoryStatusEx(ref memStatus) ||
+                memStatus.ullTotalPhys is 0 or > long.MaxValue ||
+                memStatus.ullAvailPhys > memStatus.ullTotalPhys ||
+                memStatus.dwMemoryLoad > 100)
             {
-                memoryInfo.MemoryLoad = memStatus.dwMemoryLoad;
-                memoryInfo.TotalMemory = (long)memStatus.ullTotalPhys;
-                memoryInfo.AvailableMemory = (long)memStatus.ullAvailPhys;
-                memoryInfo.UsedMemory = (long)(memStatus.ullTotalPhys - memStatus.ullAvailPhys);
+                return null;
             }
-        }
 
-        internal MemoryInfo Get()
-        {
-            return memoryInfo;
+            return new MemoryInfo
+            {
+                MemoryLoad = memStatus.dwMemoryLoad,
+                TotalMemory = (long)memStatus.ullTotalPhys,
+                AvailableMemory = (long)memStatus.ullAvailPhys,
+                UsedMemory = (long)(memStatus.ullTotalPhys - memStatus.ullAvailPhys)
+            };
         }
 
         [StructLayout(LayoutKind.Sequential)]

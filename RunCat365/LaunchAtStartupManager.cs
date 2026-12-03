@@ -72,38 +72,41 @@ namespace RunCat365
 
     internal sealed class UnpackagedLaunchAtStartupManager : ILaunchAtStartupManager
     {
+        private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+
         public bool GetEnabled()
         {
-            var keyName = @"Software\Microsoft\Windows\CurrentVersion\Run";
-            using var rKey = Registry.CurrentUser.OpenSubKey(keyName);
-            if (rKey is null) return false;
-            var value = (rKey.GetValue(Application.ProductName) is not null);
-            rKey.Close();
-            return value;
+            var productName = Application.ProductName;
+            var fileName = Environment.ProcessPath;
+            if (productName is null || fileName is null) return false;
+
+            using var rKey = Registry.CurrentUser.OpenSubKey(RunKey);
+            var command = (rKey?.GetValue(productName) as string)?.Trim();
+            return string.Equals(command, fileName, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(command, $"\"{fileName}\"", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(command, StartupCommand(fileName), StringComparison.OrdinalIgnoreCase);
         }
 
         public bool Toggle(bool currentlyEnabled)
         {
             var productName = Application.ProductName;
             if (productName is null) return false;
-            var keyName = @"Software\Microsoft\Windows\CurrentVersion\Run";
-            using var rKey = Registry.CurrentUser.OpenSubKey(keyName, true);
-            if (rKey is null) return false;
             if (currentlyEnabled)
             {
-                rKey.DeleteValue(productName, false);
+                using var existing = Registry.CurrentUser.OpenSubKey(RunKey, writable: true);
+                existing?.DeleteValue(productName, throwOnMissingValue: false);
+                return true;
             }
-            else
-            {
-                var fileName = Environment.ProcessPath;
-                if (fileName is not null)
-                {
-                    rKey.SetValue(productName, fileName);
-                }
-            }
-            rKey.Close();
+
+            if (Environment.ProcessPath is not string fileName) return false;
+            using var key = Registry.CurrentUser.CreateSubKey(RunKey);
+            if (key is null) return false;
+            key.SetValue(productName, StartupCommand(fileName));
             return true;
         }
+
+        private static string StartupCommand(string executablePath) =>
+            $"\"{executablePath}\" {Program.StartupArgument}";
     }
 
     internal class LaunchAtStartupManager
@@ -121,7 +124,7 @@ namespace RunCat365
 
         public bool ToggleStartup(bool currentlyEnabled) => launchAtStartupManager.Toggle(currentlyEnabled);
 
-        private static bool IsRunningAsPackaged()
+        internal static bool IsRunningAsPackaged()
         {
             try
             {

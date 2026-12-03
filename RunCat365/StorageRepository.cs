@@ -13,6 +13,7 @@
 //    limitations under the License.
 
 using RunCat365.Properties;
+using System.Diagnostics;
 
 namespace RunCat365
 {
@@ -90,40 +91,32 @@ namespace RunCat365
 
     internal class StorageRepository
     {
-        private readonly List<StorageInfo> storageInfoList = [];
-
-        internal StorageRepository() { }
-
-        internal void Update()
+        internal List<StorageInfo> Sample()
         {
-            storageInfoList.Clear();
-            var allDrives = DriveInfo.GetDrives();
-            foreach (var driveInfo in allDrives)
+            var readings = new List<StorageInfo>();
+            foreach (var driveInfo in DriveInfo.GetDrives())
             {
-                if (driveInfo.IsReady && DriveExtension.CreateFromString(driveInfo.Name) is Drive drive)
+                if (DriveExtension.CreateFromString(driveInfo.Name) is not Drive drive) continue;
+                try
                 {
-                    try
+                    if (!driveInfo.IsReady) continue;
+                    var total = driveInfo.TotalSize;
+                    var available = driveInfo.AvailableFreeSpace;
+                    if (total <= 0 || available < 0 || available > total) continue;
+                    readings.Add(new StorageInfo
                     {
-                        var storageInfo = new StorageInfo
-                        {
-                            Drive = drive,
-                            TotalSize = driveInfo.TotalSize,
-                            AvailableSpaceSize = driveInfo.AvailableFreeSpace,
-                            UsedSpaceSize = driveInfo.TotalSize - driveInfo.AvailableFreeSpace
-                        };
-                        storageInfoList.Add(storageInfo);
-                    }
-                    catch (Exception ex)
-                    {
-                        Console.WriteLine($"Error: {ex.Message}");
-                    }
+                        Drive = drive,
+                        TotalSize = total,
+                        AvailableSpaceSize = available,
+                        UsedSpaceSize = total - available
+                    });
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    Debug.WriteLine($"{driveInfo.Name} sample failed: {exception.Message}");
                 }
             }
-        }
-
-        internal List<StorageInfo> Get()
-        {
-            return storageInfoList;
+            return readings;
         }
     }
 }

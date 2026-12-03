@@ -315,4 +315,49 @@
   <data name="About_Upstream" xml:space="preserve">
     <value>RunCat365 原始项目</value>
   </data>
+  <data name="Information_Loading" xml:space="preserve">
+    <value>正在加载系统信息…</value>
+  </data>
+  <data name="Information_Unavailable" xml:space="preserve">
+    <value>系统信息不可用。</value>
+  </data>
+  <data name="About_Fork" xml:space="preserve">
+    <value>分支项目</value>
+  </data>
+  <data name="Menu_OpenRunCat" xml:space="preserve">
+    <value>打开 RunCat 365</value>
+  </data>
+  <data name="CustomRunner_MoveFrameEarlier" xml:space="preserve">
+    <value>将帧前移</value>
+  </data>
+  <data name="CustomRunner_MoveFrameLater" xml:space="preserve">
+    <value>将帧后移</value>
+  </data>
+  <data name="Settings_ApplyFailed" xml:space="preserve">
+    <value>Windows 无法应用此设置。</value>
+  </data>
+  <data name="Game_Play" xml:space="preserve">
+    <value>开始游戏</value>
+  </data>
+  <data name="Information_MetricUnavailable" xml:space="preserve">
+    <value>暂无读数</value>
+  </data>
+  <data name="Information_Details" xml:space="preserve">
+    <value>详细信息</value>
+  </data>
+  <data name="Menu_PauseAnimation" xml:space="preserve">
+    <value>暂停动画</value>
+  </data>
+  <data name="Menu_ResumeAnimation" xml:space="preserve">
+    <value>继续动画</value>
+  </data>
+  <data name="Settings_UseRunner" xml:space="preserve">
+    <value>使用此角色</value>
+  </data>
+  <data name="Settings_RunnerPreviewUnavailable" xml:space="preserve">
+    <value>无法预览。</value>
+  </data>
+  <data name="Settings_CustomRunnerOption" xml:space="preserve">
+    <value>{0}（自定义）</value>
+  </data>
 </root>
