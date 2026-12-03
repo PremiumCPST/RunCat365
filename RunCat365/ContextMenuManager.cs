@@ -26,6 +26,7 @@ namespace RunCat365
         private readonly CustomToolStripMenuItem runnersMenu = new(Strings.Menu_Runner);
         private readonly Func<Theme> getSystemAppTheme;
         private readonly ContextMenuRenderer renderer;
+        private readonly Action openInformationWindow;
         private readonly List<Icon> icons = [];
         private readonly Lock iconLock = new();
         private Color runnerThumbnailColor;
@@ -243,14 +244,14 @@ namespace RunCat365
                 command.Click += (_, _) => informationWindow?.RefreshSettings();
             }
 
-            void OpenInformation() =>
+            openInformationWindow = () =>
                 ShowOrActivateInformationWindow(settings, openProjectPage, OpenCustomRunners, getManualTheme(),
                     customRunnerRepository, () => (getRunner(), getCustomRunnerName()), ActivateRunner);
 #else
-            void OpenInformation() => ShowOrActivateInformationWindow(getManualTheme());
+            openInformationWindow = () => ShowOrActivateInformationWindow(getManualTheme());
 #endif
             var openMenu = new ToolStripMenuItem(Strings.Menu_OpenRunCat);
-            openMenu.Click += (_, _) => OpenInformation();
+            openMenu.Click += (_, _) => OpenInformationWindow();
             var contextMenuStrip = new ContextMenuStrip();
             contextMenuStrip.Items.AddRange(
                 openMenu,
@@ -276,10 +277,12 @@ namespace RunCat365
             notifyIcon.ContextMenuStrip = contextMenuStrip;
             notifyIcon.MouseClick += (_, e) =>
             {
-                if (e.Button == MouseButtons.Left) OpenInformation();
+                if (e.Button == MouseButtons.Left) OpenInformationWindow();
             };
             notifyIcon.Visible = true;
         }
+
+        internal void OpenInformationWindow() => openInformationWindow();
 
         private static void KeepContextMenuInWorkingArea(ContextMenuStrip menu)
         {

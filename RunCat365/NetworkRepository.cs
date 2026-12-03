@@ -13,6 +13,7 @@
 //    limitations under the License.
 
 using RunCat365.Properties;
+using System.Diagnostics;
 using System.Net.NetworkInformation;
 
 namespace RunCat365
@@ -42,36 +43,7 @@ namespace RunCat365
 
     internal class NetworkRepository
     {
-        private readonly NetworkInterface? networkInterface;
-        private long lastSent;
-        private long lastReceived;
-        private DateTime lastUpdate;
-        private NetworkInfo? networkInfo;
-
-        internal bool IsAvailable => networkInterface is not null;
-
-        internal NetworkRepository()
-        {
-            networkInterface = GetActiveNetworkInterface();
-            if (networkInterface is null) return;
-            var stats = networkInterface.GetIPStatistics();
-            lastSent = stats.BytesSent;
-            lastReceived = stats.BytesReceived;
-            lastUpdate = DateTime.UtcNow;
-        }
-
-        private static NetworkInterface? GetActiveNetworkInterface()
-        {
-            try
-            {
-                var interfaces = NetworkInterface.GetAllNetworkInterfaces();
-                return interfaces.FirstOrDefault(IsValidNetworkInterface);
-            }
-            catch (NetworkInformationException)
-            {
-                return null;
-            }
-        }
+        private (string ID, long Sent, long Received, long Timestamp)? previousSample;
 
         private static bool IsValidNetworkInterface(NetworkInterface networkInterface)
         {
@@ -79,44 +51,42 @@ namespace RunCat365
             if (networkInterface.NetworkInterfaceType == NetworkInterfaceType.Tunnel) return false;
             if (networkInterface.OperationalStatus != OperationalStatus.Up) return false;
 
-            var description = networkInterface.Description.ToLower();
-            if (description.Contains("vpn")) return false;
-            if (description.Contains("tap")) return false;
-            if (description.Contains("virtual")) return false;
-            if (description.Contains("tun")) return false;
+            var description = networkInterface.Description;
+            if (description.Contains("vpn", StringComparison.OrdinalIgnoreCase)) return false;
+            if (description.Contains("tap", StringComparison.OrdinalIgnoreCase)) return false;
+            if (description.Contains("virtual", StringComparison.OrdinalIgnoreCase)) return false;
+            if (description.Contains("tun", StringComparison.OrdinalIgnoreCase)) return false;
 
             return true;
         }
 
-        internal void Update()
+        internal NetworkInfo? Sample()
         {
-            if (networkInterface is null) return;
-            try
-            {
-                var stats = networkInterface.GetIPStatistics();
-                var now = DateTime.UtcNow;
-                var elapsedSec = (now - lastUpdate).TotalSeconds;
-                if (elapsedSec > 0)
-                {
-                    networkInfo = new NetworkInfo
-                    {
-                        SentSpeed = (float)((stats.BytesSent - lastSent) / elapsedSec),
-                        ReceivedSpeed = (float)((stats.BytesReceived - lastReceived) / elapsedSec)
-                    };
-                }
-                lastSent = stats.BytesSent;
-                lastReceived = stats.BytesReceived;
-                lastUpdate = now;
-            }
-            catch (NetworkInformationException)
-            {
-                networkInfo = null;
-            }
-        }
+            var baseline = previousSample;
+            previousSample = null;
+            var networkInterface = NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(IsValidNetworkInterface);
+            if (networkInterface is null) return null;
 
-        internal NetworkInfo? Get()
-        {
-            return networkInfo;
+            var stats = networkInterface.GetIPStatistics();
+            var current = (networkInterface.Id, Sent: stats.BytesSent, Received: stats.BytesReceived,
+                Timestamp: Stopwatch.GetTimestamp());
+            if (current.Sent < 0 || current.Received < 0) return null;
+            previousSample = current;
+
+            if (baseline is not { } previous ||
+                !string.Equals(previous.ID, current.Id, StringComparison.OrdinalIgnoreCase) ||
+                current.Sent < previous.Sent || current.Received < previous.Received)
+            {
+                return null;
+            }
+
+            var elapsedSeconds = Stopwatch.GetElapsedTime(previous.Timestamp, current.Timestamp).TotalSeconds;
+            if (elapsedSeconds <= 0) return null;
+            return new NetworkInfo
+            {
+                SentSpeed = (float)((current.Sent - previous.Sent) / elapsedSeconds),
+                ReceivedSpeed = (float)((current.Received - previous.Received) / elapsedSeconds)
+            };
         }
     }
 }

@@ -22,8 +22,11 @@ namespace RunCat365
 {
     internal static class Program
     {
+        internal const string StartupArgument = "--startup";
+        private const string DashboardActivationEventName = @"Local\PremiumCPST.RunCat365.OpenDashboard";
+
         [STAThread]
-        static void Main()
+        static void Main(string[] args)
         {
 #if DEBUG
             var defaultCultureInfo = SupportedLanguage.English.GetDefaultCultureInfo();
@@ -33,21 +36,47 @@ namespace RunCat365
             CultureInfo.CurrentUICulture = defaultCultureInfo;
             CultureInfo.CurrentCulture = defaultCultureInfo;
 
-            using var procMutex = new Mutex(true, "_RUNCAT_MUTEX", out var result);
-            if (!result) return;
+            // The event can retain a second launch even before the tray message loop starts.
+            using var dashboardActivation = new EventWaitHandle(false, EventResetMode.AutoReset, DashboardActivationEventName);
+            using var procMutex = new Mutex(true, "_RUNCAT_MUTEX", out var firstInstance);
+            if (!firstInstance && !TryAcquireExistingMutex(procMutex))
+            {
+                if (!IsStartupLaunch(args)) dashboardActivation.Set();
+                return;
+            }
 
             try
             {
 #if WINUI_TRAY_PROTOTYPE
-                TrayXamlApplication.Run(RunTray);
+                TrayXamlApplication.Run(() => RunTray(dashboardActivation));
 #else
-                RunTray();
+                RunTray(dashboardActivation);
 #endif
             }
             finally
             {
-                procMutex?.ReleaseMutex();
+                procMutex.ReleaseMutex();
             }
+        }
+
+        private static bool TryAcquireExistingMutex(Mutex mutex)
+        {
+            try
+            {
+                return mutex.WaitOne(0);
+            }
+            catch (AbandonedMutexException)
+            {
+                return true;
+            }
+        }
+
+        private static bool IsStartupLaunch(string[] args)
+        {
+            if (args.Contains(StartupArgument, StringComparer.OrdinalIgnoreCase)) return true;
+            return LaunchAtStartupManager.IsRunningAsPackaged()
+                && Windows.ApplicationModel.AppInstance.GetActivatedEventArgs()?.Kind
+                    == Windows.ApplicationModel.Activation.ActivationKind.StartupTask;
         }
 
         internal static void ExitApplication()
@@ -57,12 +86,23 @@ namespace RunCat365
 #endif
             Application.Exit();
         }
-        private static void RunTray()
+        private static void RunTray(EventWaitHandle dashboardActivation)
         {
             ApplicationConfiguration.Initialize();
             Application.SetColorMode(SystemColorMode.System);
             using var context = new RunCat365ApplicationContext();
-            Application.Run(context);
+            var registration = ThreadPool.RegisterWaitForSingleObject(
+                dashboardActivation, (_, _) => context.RequestDashboardActivation(), null, Timeout.Infinite,
+                executeOnlyOnce: false);
+            try
+            {
+                Application.Run(context);
+            }
+            finally
+            {
+                using var stopped = new ManualResetEvent(false);
+                if (registration.Unregister(stopped)) stopped.WaitOne();
+            }
         }
     }
 
@@ -173,6 +213,22 @@ namespace RunCat365
             UpdateAnimation();
 
             ShowBalloonTipIfNeeded();
+        }
+
+        internal void RequestDashboardActivation()
+        {
+            if (closing) return;
+            try
+            {
+                uiContext.Post(_ =>
+                {
+                    if (!closing) contextMenuManager.OpenInformationWindow();
+                }, null);
+            }
+            catch (InvalidOperationException)
+            {
+                // WinForms can destroy its marshaling window as the message loop ends.
+            }
         }
 
         private static Theme GetSystemTheme(string valueName = "SystemUsesLightTheme")
@@ -348,28 +404,38 @@ namespace RunCat365
             contextMenuManager.AdvanceFrame();
         }
 
-        private string GetInfoDescription(CPUInfo? cpuInfo, GPUInfo? gpuInfo, MemoryInfo? memoryInfo, TemperatureInfo? temperatureInfo)
+        private readonly record struct SystemReadings(
+            CPUInfo? Cpu, GPUInfo? Gpu, float? LatestGpu, MemoryInfo? Memory,
+            TemperatureInfo? Temperature, List<StorageInfo>? Storage, NetworkInfo? Network, bool Publish)
         {
+            internal bool HasGlobalInput => Cpu.HasValue || LatestGpu.HasValue || Memory.HasValue;
+        }
+
+        private string GetInfoDescription(SystemReadings readings)
+        {
+            static string Unavailable(string title) => $"{title}: {Strings.Information_MetricUnavailable}";
+
             var baseDescription = speedSource switch
             {
-                SpeedSource.CPU => cpuInfo?.GetDescription(),
-                SpeedSource.GPU => gpuInfo?.GetDescription(),
-                SpeedSource.Memory => memoryInfo?.GetDescription(),
-                SpeedSource.Global => $"{Strings.SystemInfo_Global}: {globalLoad:f0}%",
+                SpeedSource.CPU => readings.Cpu?.GetDescription() ?? Unavailable(Strings.SystemInfo_CPU),
+                SpeedSource.GPU => readings.Gpu?.GetDescription() ?? Unavailable(Strings.SystemInfo_GPU),
+                SpeedSource.Memory => readings.Memory?.GetDescription() ?? Unavailable(Strings.SystemInfo_Memory),
+                SpeedSource.Global when readings.HasGlobalInput => $"{Strings.SystemInfo_Global}: {globalLoad:f0}%",
+                SpeedSource.Global => Unavailable(Strings.SystemInfo_Global),
                 _ => null,
             };
 
-            var temperatureDescription = temperatureInfo?.GetDescription(temperatureUnit);
+            var temperatureDescription = readings.Temperature?.GetDescription(temperatureUnit);
             return string.Join("\n", new[] { baseDescription, temperatureDescription }.Where(text => !string.IsNullOrEmpty(text)));
         }
 
-        private int CalculateInterval(CPUInfo cpuInfo, GPUInfo? gpuInfo, MemoryInfo memoryInfo)
+        private int CalculateInterval(SystemReadings readings)
         {
             var load = speedSource switch
             {
-                SpeedSource.CPU => cpuInfo.Total,
-                SpeedSource.GPU => gpuInfo?.Maximum ?? 0f,
-                SpeedSource.Memory => memoryInfo.MemoryLoad,
+                SpeedSource.CPU => readings.Cpu?.Total ?? 0f,
+                SpeedSource.GPU => readings.Gpu?.Maximum ?? 0f,
+                SpeedSource.Memory => readings.Memory?.MemoryLoad ?? 0f,
                 SpeedSource.Global => globalLoad,
                 _ => 0f,
             };
@@ -377,24 +443,41 @@ namespace RunCat365
             return (int)Math.Ceiling(500.0f / speed);
         }
 
-        private int FetchSystemInfo()
+        private SystemReadings? SampleSystemInfo(bool updateGlobal)
         {
-            var cpuInfo = cpuRepository.IsAvailable ? cpuRepository.Get() : (CPUInfo?)null;
-            var gpuInfo = gpuRepository.Get();
-            var memoryInfo = memoryRepository.HasFreshReading ? memoryRepository.Get() : (MemoryInfo?)null;
-            var temperatureInfo = temperatureRepository.Get();
-            var storageInfo = storageRepository.Get();
-            var networkInfo = networkRepository.Get();
+            lock (sampleLock)
+            {
+                if (closing) return null;
+                var cpu = ReadSample("CPU", cpuRepository.Sample);
+                var gpu = ReadSample("GPU", gpuRepository.Sample);
+                var latestGpu = gpu.HasValue ? gpuRepository.LatestMaximum : null;
+                var publish = ++fetchCounter >= FETCH_COUNTER_SIZE;
+                var memory = publish || updateGlobal ? ReadSample("Memory", memoryRepository.Sample) : null;
+                if (!publish) return new SystemReadings(cpu, gpu, latestGpu, memory, null, null, null, false);
 
-            contextMenuManager.SetNotifyIconText(GetInfoDescription(cpuInfo, gpuInfo, memoryInfo, temperatureInfo));
+                fetchCounter = 0;
+                var temperature = ReadSample("Temperature", temperatureRepository.Sample);
+                var storage = ReadSample("Storage", storageRepository.Sample);
+                var network = ReadSample("Network", networkRepository.Sample);
+                return new SystemReadings(cpu, gpu, latestGpu, memory, temperature, storage, network, true);
+            }
+        }
 
-            contextMenuManager.SetSystemInfoText(FormatSystemInfo(cpuInfo, gpuInfo, memoryInfo, temperatureInfo, storageInfo, networkInfo, temperatureUnit));
-
-            return CalculateInterval(cpuInfo.GetValueOrDefault(), gpuInfo, memoryInfo.GetValueOrDefault());
+        private static T? ReadSample<T>(string metric, Func<T?> sample)
+        {
+            try
+            {
+                return sample();
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                Debug.WriteLine($"{metric} sample failed: {exception.Message}");
+                return default;
+            }
         }
 
         private static string FormatSystemInfo(CPUInfo? cpuInfo, GPUInfo? gpuInfo, MemoryInfo? memoryInfo,
-            TemperatureInfo? temperatureInfo, List<StorageInfo> storageInfo, NetworkInfo? networkInfo,
+            TemperatureInfo? temperatureInfo, List<StorageInfo>? storageInfo, NetworkInfo? networkInfo,
             TemperatureUnit temperatureUnit)
         {
             static List<string> Unavailable(string title) =>
@@ -406,7 +489,7 @@ namespace RunCat365
                 .. (gpuInfo?.GenerateIndicator() ?? Unavailable(Strings.SystemInfo_GPU)),
                 .. (memoryInfo?.GenerateIndicator() ?? Unavailable(Strings.SystemInfo_Memory)),
                 .. (temperatureInfo?.GenerateIndicator(temperatureUnit) ?? Unavailable(Strings.SystemInfo_Temperature)),
-                .. (storageInfo.Count > 0 ? storageInfo.GenerateIndicator() : Unavailable(Strings.SystemInfo_Storage)),
+                .. (storageInfo is { Count: > 0 } ? storageInfo.GenerateIndicator() : Unavailable(Strings.SystemInfo_Storage)),
                 .. (networkInfo?.GenerateIndicator() ?? Unavailable(Strings.SystemInfo_Network)),
             ];
             return string.Join("\n", lines);
@@ -419,40 +502,25 @@ namespace RunCat365
             try
             {
                 var updateGlobal = speedSource == SpeedSource.Global;
-                var doHeavySlice = await Task.Run(() =>
-                {
-                    lock (sampleLock)
-                    {
-                        if (closing) return false;
-                        cpuRepository.Update();
-                        gpuRepository.Update();
-                        fetchCounter += 1;
-                        var heavySlice = fetchCounter >= FETCH_COUNTER_SIZE;
-                        if (heavySlice || updateGlobal) memoryRepository.Update();
-                        if (!heavySlice) return false;
-                        fetchCounter = 0;
-                        temperatureRepository.Update();
-                        storageRepository.Update();
-                        networkRepository.Update();
-                        return true;
-                    }
-                });
-                if (closing) return;
+                var sample = await Task.Run(() => SampleSystemInfo(updateGlobal));
+                if (closing || sample is not { } readings) return;
 
-                if (updateGlobal && speedSource == SpeedSource.Global)
+                if (speedSource == SpeedSource.Global)
                 {
-                    var memory = memoryRepository.Get();
-                    var cpu = cpuRepository.IsAvailable ? cpuRepository.Get().Total : (float?)null;
-                    var available = memoryRepository.HasFreshReading ? memory.AvailableMemory : (long?)null;
-                    globalLoad = GlobalLoad.Advance(globalLoad,
-                        GlobalLoad.Target(cpu, gpuRepository.LatestMaximum, memory.TotalMemory, available));
+                    globalLoad = readings.HasGlobalInput
+                        ? GlobalLoad.Advance(globalLoad, GlobalLoad.Target(readings.Cpu?.Total, readings.LatestGpu,
+                            readings.Memory?.TotalMemory ?? 0, readings.Memory?.AvailableMemory))
+                        : 0;
                 }
-                if (!doHeavySlice && speedSource != SpeedSource.Global) return;
+                if (readings.Publish)
+                {
+                    contextMenuManager.SetNotifyIconText(GetInfoDescription(readings));
+                    contextMenuManager.SetSystemInfoText(FormatSystemInfo(readings.Cpu, readings.Gpu, readings.Memory,
+                        readings.Temperature, readings.Storage, readings.Network, temperatureUnit));
+                }
 
-                var interval = doHeavySlice
-                    ? FetchSystemInfo()
-                    : CalculateInterval(default, null, default);
-                animateTimer.Interval = interval;
+                if (readings.Publish || speedSource == SpeedSource.Global)
+                    animateTimer.Interval = CalculateInterval(readings);
             }
             catch (Exception exception)
             {
