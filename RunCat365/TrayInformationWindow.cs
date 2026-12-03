@@ -44,6 +44,8 @@ internal sealed class TrayInformationWindow : XamlWindow
     private readonly TextBlock settingsError = new() { Visibility = Visibility.Collapsed, TextWrapping = TextWrapping.Wrap };
     private readonly SolidColorBrush cardFill = new();
     private readonly SolidColorBrush cardStroke = new();
+    private readonly SolidColorBrush controlFill = new();
+    private readonly SolidColorBrush controlStroke = new();
     private string? latestSystemInfo;
     private string? renderedSystemInfo;
     private string activePage = "info";
@@ -115,11 +117,15 @@ internal sealed class TrayInformationWindow : XamlWindow
         {
             cardFill.Color = ToWindowsColor(SystemColors.Window);
             cardStroke.Color = ToWindowsColor(SystemColors.WindowText);
+            controlFill.Color = ToWindowsColor(SystemColors.Control);
+            controlStroke.Color = ToWindowsColor(SystemColors.ControlText);
         }
         else
         {
             cardFill.Color = dark ? Windows.UI.Color.FromArgb(220, 43, 43, 43) : Windows.UI.Color.FromArgb(188, 255, 255, 255);
             cardStroke.Color = dark ? Windows.UI.Color.FromArgb(36, 255, 255, 255) : Windows.UI.Color.FromArgb(26, 0, 0, 0);
+            controlFill.Color = dark ? Windows.UI.Color.FromArgb(255, 53, 53, 53) : Windows.UI.Color.FromArgb(255, 253, 253, 253);
+            controlStroke.Color = dark ? Windows.UI.Color.FromArgb(255, 99, 99, 99) : Windows.UI.Color.FromArgb(255, 138, 138, 138);
         }
     }
 
@@ -261,8 +267,8 @@ internal sealed class TrayInformationWindow : XamlWindow
         {
             rows.Children.Add(CreateSettingRow(setting));
         }
-        var runners = new XamlButton { Content = Strings.Menu_CustomRunners, Margin = new Thickness(0, 8, 0, 0) };
-        runners.Click += (_, _) => openCustomRunners();
+        var runners = CreateActionButton(Strings.Menu_CustomRunners, openCustomRunners);
+        runners.Margin = new Thickness(0, 8, 0, 0);
         settingsError.Text = Strings.Settings_ApplyFailed;
         AutomationProperties.SetLiveSetting(settingsError, AutomationLiveSetting.Polite);
         rows.Children.Add(settingsError);
@@ -295,9 +301,7 @@ internal sealed class TrayInformationWindow : XamlWindow
             NavigateUri = new Uri("https://github.com/runcat-dev/RunCat365"),
             HorizontalAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Left,
         });
-        var projectPage = new XamlButton { Content = Strings.Menu_OpenProjectPage };
-        projectPage.Click += (sender, e) => openProjectPage();
-        layout.Children.Add(projectPage);
+        layout.Children.Add(CreateActionButton(Strings.Menu_OpenProjectPage, openProjectPage));
         return CreateCard(layout);
     }
 
@@ -319,7 +323,7 @@ internal sealed class TrayInformationWindow : XamlWindow
             });
         row.Children.Add(label);
 
-        FrameworkElement control = setting.HasDropDownItems ? CreateChoices(setting) : CreateCheckBox(setting);
+        FrameworkElement control = setting.HasDropDownItems ? CreateChoices(setting) : CreateToggle(setting);
         AutomationProperties.SetLabeledBy(control, settingLabel);
         AutomationProperties.SetName(control, setting.Text);
         control.VerticalAlignment = VerticalAlignment.Center;
@@ -347,10 +351,29 @@ internal sealed class TrayInformationWindow : XamlWindow
         Child = content,
     };
 
+    private XamlButton CreateActionButton(string label, Action action)
+    {
+        var button = new XamlButton { Content = label };
+        ApplyControlSurface(button);
+        button.Click += (_, _) => action();
+        return button;
+    }
+
+    private void ApplyControlSurface(Microsoft.UI.Xaml.Controls.Control control)
+    {
+        control.MinHeight = 36;
+        control.Padding = new Thickness(12, 6, 12, 6);
+        control.CornerRadius = new CornerRadius(4);
+        control.BorderThickness = new Thickness(1);
+        control.Background = controlFill;
+        control.BorderBrush = controlStroke;
+    }
+
     private XamlComboBox CreateChoices(ToolStripMenuItem setting)
     {
         var options = setting.DropDownItems.OfType<ToolStripMenuItem>().ToArray();
-        var choices = new XamlComboBox { MinWidth = 144, MinHeight = 36 };
+        var choices = new XamlComboBox { MinWidth = 144 };
+        ApplyControlSurface(choices);
         foreach (var option in options) choices.Items.Add(option.Text);
         refreshSettings.Add(() => choices.SelectedIndex = Array.FindIndex(options, option => option.Checked));
         choices.SelectionChanged += (sender, e) =>
@@ -362,24 +385,25 @@ internal sealed class TrayInformationWindow : XamlWindow
         return choices;
     }
 
-    private Microsoft.UI.Xaml.Controls.CheckBox CreateCheckBox(ToolStripMenuItem setting)
+    private ToggleSwitch CreateToggle(ToolStripMenuItem setting)
     {
-        var checkBox = new Microsoft.UI.Xaml.Controls.CheckBox
+        var toggle = new ToggleSwitch
         {
-            MinWidth = 40,
+            MinWidth = 0,
             MinHeight = 36,
-            IsThreeState = false,
+            Width = 56,
+            OnContent = null,
+            OffContent = null,
         };
-        refreshSettings.Add(() => checkBox.IsChecked = setting.Checked);
-        checkBox.Checked += (sender, e) => ApplyCheckBoxChange(checkBox, setting);
-        checkBox.Unchecked += (sender, e) => ApplyCheckBoxChange(checkBox, setting);
-        return checkBox;
+        refreshSettings.Add(() => toggle.IsOn = setting.Checked);
+        toggle.Toggled += (_, _) => ApplyToggleChange(toggle, setting);
+        return toggle;
     }
 
-    private void ApplyCheckBoxChange(Microsoft.UI.Xaml.Controls.CheckBox checkBox, ToolStripMenuItem setting)
+    private void ApplyToggleChange(ToggleSwitch toggle, ToolStripMenuItem setting)
     {
-        if (updatingSettings || checkBox.IsChecked == setting.Checked) return;
-        var requested = checkBox.IsChecked;
+        if (updatingSettings || toggle.IsOn == setting.Checked) return;
+        var requested = toggle.IsOn;
         setting.PerformClick();
         var failed = requested != setting.Checked;
         settingsError.Visibility = failed ? Visibility.Visible : Visibility.Collapsed;
