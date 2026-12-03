@@ -342,4 +342,22 @@
   <data name="Information_MetricUnavailable" xml:space="preserve">
     <value>Reading unavailable</value>
   </data>
+  <data name="Information_Details" xml:space="preserve">
+    <value>Details</value>
+  </data>
+  <data name="Menu_PauseAnimation" xml:space="preserve">
+    <value>Pause animation</value>
+  </data>
+  <data name="Menu_ResumeAnimation" xml:space="preserve">
+    <value>Resume animation</value>
+  </data>
+  <data name="Settings_UseRunner" xml:space="preserve">
+    <value>Use this runner</value>
+  </data>
+  <data name="Settings_RunnerPreviewUnavailable" xml:space="preserve">
+    <value>Preview unavailable.</value>
+  </data>
+  <data name="Settings_CustomRunnerOption" xml:space="preserve">
+    <value>{0} (custom)</value>
+  </data>
 </root>

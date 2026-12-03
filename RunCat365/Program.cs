@@ -93,16 +93,21 @@ namespace RunCat365
         private string? customRunnerName;
         private int fetchCounter = 5;
         private bool isFetching;
+        private bool animationPaused;
         private volatile bool closing;
 
         public RunCat365ApplicationContext()
         {
             UserSettings.Default.Reload();
-            _ = Enum.TryParse(UserSettings.Default.Runner, out runner);
+            if (!Enum.TryParse(UserSettings.Default.Runner, out runner) || !Enum.IsDefined(runner))
+            {
+                runner = Runner.Cat;
+            }
             _ = Enum.TryParse(UserSettings.Default.Theme, out manualTheme);
             _ = Enum.TryParse(UserSettings.Default.TemperatureUnit, out temperatureUnit);
             _ = Enum.TryParse(UserSettings.Default.FPSMaxLimit, out fpsMaxLimit);
             _ = Enum.TryParse(UserSettings.Default.SpeedSource, out speedSource);
+            animationPaused = UserSettings.Default.AnimationPaused;
             customRunnerName = string.IsNullOrEmpty(UserSettings.Default.CustomRunnerName)
                 ? null
                 : UserSettings.Default.CustomRunnerName;
@@ -125,6 +130,8 @@ namespace RunCat365
                 () => customRunnerName,
                 name => ApplyCustomRunner(name),
                 deletedName => HandleCustomRunnerDeleted(deletedName),
+                () => animationPaused,
+                paused => SetAnimationPaused(paused),
                 () => GetSystemTheme(),
                 () => GetSystemTheme("AppsUseLightTheme"),
                 () => manualTheme,
@@ -142,9 +149,9 @@ namespace RunCat365
                 () => Program.ExitApplication()
             );
 
-            if (customRunnerName is not null)
+            if (customRunnerName is not null && !ApplyCustomRunner(customRunnerName))
             {
-                ApplyCustomRunner(customRunnerName);
+                ChangeRunner(runner);
             }
 
             animateTimer = new FormsTimer
@@ -224,7 +231,7 @@ namespace RunCat365
                 }
                 else
                 {
-                    contextMenuManager.SetIcons(systemTheme, manualTheme, runner);
+                    contextMenuManager.SetIcons(systemTheme, manualTheme, runner, preserveFrame: true);
                 }
                 contextMenuManager.ApplyWindowTheme(manualTheme);
             }, null);
@@ -241,9 +248,18 @@ namespace RunCat365
 
         private void UpdateAnimation()
         {
-            animateTimer.Enabled = WindowsMotion.AnimationsEnabled;
-            if (!animateTimer.Enabled) contextMenuManager.ResetFrame();
+            var animationsEnabled = WindowsMotion.AnimationsEnabled;
+            animateTimer.Enabled = !animationPaused && animationsEnabled;
+            if (!animationsEnabled) contextMenuManager.ResetFrame();
             contextMenuManager.RefreshMotionPreference();
+        }
+
+        private void SetAnimationPaused(bool paused)
+        {
+            animationPaused = paused;
+            UserSettings.Default.AnimationPaused = paused;
+            UserSettings.Default.Save();
+            UpdateAnimation();
         }
 
         private static void OpenProjectPage()
@@ -264,36 +280,37 @@ namespace RunCat365
 
         private void ChangeRunner(Runner r)
         {
+            if (runner == r && customRunnerName is null) return;
             runner = r;
             customRunnerName = null;
             UserSettings.Default.Runner = runner.ToString();
             UserSettings.Default.CustomRunnerName = string.Empty;
             UserSettings.Default.Save();
+            contextMenuManager.SetIcons(GetSystemTheme(), manualTheme, runner);
         }
 
-        private void ApplyCustomRunner(string name)
+        private bool ApplyCustomRunner(string name)
         {
             var frames = customRunnerRepository.LoadFrames(name);
-            if (frames.Count == 0) return;
-            customRunnerName = name;
-            UserSettings.Default.CustomRunnerName = name;
-            UserSettings.Default.Save();
-            contextMenuManager.SetCustomIcons(frames, GetSystemTheme(), manualTheme);
-            foreach (var frame in frames) frame.Dispose();
-        }
-
-        private void RevertToBuiltInRunner()
-        {
-            customRunnerName = null;
-            UserSettings.Default.CustomRunnerName = string.Empty;
-            UserSettings.Default.Save();
-            contextMenuManager.SetIcons(GetSystemTheme(), manualTheme, runner);
+            if (frames.Count == 0) return false;
+            try
+            {
+                customRunnerName = name;
+                UserSettings.Default.CustomRunnerName = name;
+                UserSettings.Default.Save();
+                contextMenuManager.SetCustomIcons(frames, GetSystemTheme(), manualTheme);
+                return true;
+            }
+            finally
+            {
+                foreach (var frame in frames) frame.Dispose();
+            }
         }
 
         private void HandleCustomRunnerDeleted(string deletedName)
         {
             if (!string.Equals(customRunnerName, deletedName, StringComparison.OrdinalIgnoreCase)) return;
-            RevertToBuiltInRunner();
+            ChangeRunner(runner);
         }
 
         private void ChangeManualTheme(Theme t)

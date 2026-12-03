@@ -36,6 +36,8 @@ internal sealed class TrayInformationWindow : XamlWindow
     private readonly List<Action> refreshSettings = [];
     private readonly Dictionary<string, UIElement> pages = [];
     private readonly Dictionary<string, ToggleButton> navigationButtons = [];
+    private readonly TrayRunnerPicker runnerPicker;
+    private readonly Func<(Runner BuiltIn, string? Custom)> getSelectedRunner;
     private readonly Grid root = new();
     private readonly Grid navigation = new();
     private readonly Grid pageHost = new();
@@ -56,12 +58,17 @@ internal sealed class TrayInformationWindow : XamlWindow
     private int metricColumnCount;
 
     internal TrayInformationWindow(ToolStripMenuItem[] settings, string? initialSystemInfo, Action openProjectPage,
-        Action openCustomRunners, Theme manualTheme)
+        Action openCustomRunners, Theme manualTheme, CustomRunnerRepository runnerRepository,
+        Func<(Runner BuiltIn, string? Custom)> getSelectedRunner, Func<Runner?, string?, bool> activateRunner)
     {
         Title = FormsApplication.ProductName;
         SystemBackdrop = new MicaBackdrop();
         AppWindow.SetIcon(Microsoft.UI.Win32Interop.GetIconIdFromIcon(Resources.AppIcon.Handle));
         latestSystemInfo = initialSystemInfo;
+        this.getSelectedRunner = getSelectedRunner;
+        runnerPicker = new TrayRunnerPicker(runnerRepository, activateRunner, Strings.Settings_UseRunner,
+            Strings.Settings_RunnerPreviewUnavailable, Strings.Settings_CustomRunnerOption);
+        runnerPicker.ApplyControlSurface(ApplyControlSurface);
 
         pages["info"] = CreatePage(Strings.Menu_Information, new StackPanel
         {
@@ -149,6 +156,7 @@ internal sealed class TrayInformationWindow : XamlWindow
             lifecycleAttached = true;
         }
         if (activePage == "info") RefreshSystemInfo();
+        runnerPicker.SetActive(activePage == "settings");
     }
 
     private void LayoutNavigation(bool compact)
@@ -258,11 +266,13 @@ internal sealed class TrayInformationWindow : XamlWindow
         }
         if (activePage == "info") RefreshSystemInfo();
         if (activePage == "settings") RefreshSettings();
+        runnerPicker.SetActive(activePage == "settings" && lifecycleAttached && AppWindow.IsVisible);
     }
 
     private UIElement CreateSettingsPage(ToolStripMenuItem[] settings, Action openCustomRunners)
     {
         var rows = new StackPanel { Spacing = 8 };
+        rows.Children.Add(CreateCard(runnerPicker.Content));
         foreach (var setting in settings)
         {
             rows.Children.Add(CreateSettingRow(setting));
@@ -374,6 +384,7 @@ internal sealed class TrayInformationWindow : XamlWindow
         var options = setting.DropDownItems.OfType<ToolStripMenuItem>().ToArray();
         var choices = new XamlComboBox { MinWidth = 144 };
         ApplyControlSurface(choices);
+        FluentChoiceStyle.Apply(choices);
         foreach (var option in options) choices.Items.Add(option.Text);
         refreshSettings.Add(() => choices.SelectedIndex = Array.FindIndex(options, option => option.Checked));
         choices.SelectionChanged += (sender, e) =>
@@ -425,7 +436,14 @@ internal sealed class TrayInformationWindow : XamlWindow
         {
             updatingSettings = false;
         }
+        if (activePage == "settings")
+        {
+            var (builtIn, custom) = getSelectedRunner();
+            runnerPicker.Refresh(builtIn, custom);
+        }
     }
+
+    internal void RefreshRunnerMotionPreference() => runnerPicker.RefreshMotionPreference();
 
     internal void SetSystemInfo(string? text)
     {
@@ -456,13 +474,15 @@ internal sealed class TrayInformationWindow : XamlWindow
         for (var index = 0; index < sections.Count; index++)
         {
             var section = sections[index];
-            metricCards[index].Update(section.Summary, section.Details);
+            metricCards[index].Update(section);
         }
     }
 
-    private static List<(string Title, string Summary, List<string> Details)> ParseSystemInfo(string? text)
+    private sealed record MetricSection(string Title, string Value, string Caption, List<string> Details);
+
+    private static List<MetricSection> ParseSystemInfo(string? text)
     {
-        List<(string Title, string Summary, List<string> Details)> sections = [];
+        List<MetricSection> sections = [];
         if (string.IsNullOrEmpty(text)) return sections;
 
         var labels = new[]
@@ -484,7 +504,7 @@ internal sealed class TrayInformationWindow : XamlWindow
             {
                 var summary = normalizedLine[(label.Length + 1)..].Trim();
                 currentDetails = [];
-                sections.Add((label, summary, currentDetails));
+                sections.Add(new MetricSection(label, summary, string.Empty, currentDetails));
             }
             else if (currentDetails is not null)
             {
@@ -492,12 +512,38 @@ internal sealed class TrayInformationWindow : XamlWindow
             }
         }
 
-        return sections;
+        return sections.Select(PromoteMetricValue).ToList();
+    }
+
+    private static MetricSection PromoteMetricValue(MetricSection section)
+    {
+        if (section.Value.Length != 0 || section.Details.Count == 0) return section;
+        if (section.Details is [var onlyDetail] && onlyDetail == Strings.Information_MetricUnavailable)
+        {
+            section.Details.Clear();
+            return section;
+        }
+
+        var title = section.Title;
+        var mainReading = title == Strings.SystemInfo_GPU ? Strings.SystemInfo_Maximum
+            : title == Strings.SystemInfo_Temperature ? Strings.SystemInfo_Average
+            : title == Strings.SystemInfo_Network ? Strings.SystemInfo_Received
+            : string.Empty;
+        var isStorage = title == Strings.SystemInfo_Storage;
+        var index = isStorage ? 0 : section.Details.FindIndex(line =>
+            mainReading.Length > 0 && line.StartsWith($"{mainReading}:", StringComparison.Ordinal));
+        if (index < 0) return section;
+
+        var line = section.Details[index];
+        var separator = line.IndexOf(": ", StringComparison.Ordinal);
+        if (separator <= 0) return section;
+        if (!isStorage) section.Details.RemoveAt(index);
+        return section with { Value = line[(separator + 2)..], Caption = line[..separator] };
     }
 
     private void LayoutMetrics(bool force = false)
     {
-        var columns = systemInfoCards.ActualWidth < 552 ? 1 : 2;
+        var columns = Math.Clamp((int)((systemInfoCards.ActualWidth + 12) / 208), 1, 3);
         if (!force && columns == metricColumnCount) return;
         metricColumnCount = columns;
 
@@ -523,11 +569,23 @@ internal sealed class TrayInformationWindow : XamlWindow
     {
         private readonly TextBlock summary = new()
         {
-            FontSize = 26,
+            FontSize = 28,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             TextWrapping = TextWrapping.Wrap,
         };
-        private readonly StackPanel details = new() { Spacing = 4 };
+        private readonly TextBlock caption = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap };
+        private readonly TextBlock unavailable = new() { Text = Strings.Information_MetricUnavailable, TextWrapping = TextWrapping.Wrap };
+        private readonly StackPanel details = new() { Spacing = 4, Visibility = Visibility.Collapsed };
+        private readonly FontIcon disclosureGlyph = new() { Glyph = "\uE70D", FontSize = 11 };
+        private readonly ToggleButton disclosure = new()
+        {
+            Padding = new Thickness(8, 4, 8, 4),
+            MinHeight = 32,
+            CornerRadius = new CornerRadius(4),
+            BorderThickness = new Thickness(0),
+            Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0, 0, 0, 0)),
+            HorizontalAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Left,
+        };
 
         internal string Title { get; }
         internal Border Container { get; }
@@ -542,19 +600,32 @@ internal sealed class TrayInformationWindow : XamlWindow
                 FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             };
             AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level2);
+            disclosure.Content = new StackPanel
+            {
+                Orientation = Microsoft.UI.Xaml.Controls.Orientation.Horizontal,
+                Spacing = 8,
+                Children = { new TextBlock { Text = Strings.Information_Details }, disclosureGlyph },
+            };
+            AutomationProperties.SetName(disclosure, $"{title} · {Strings.Information_Details}");
+            disclosure.Checked += (_, _) => UpdateDisclosure();
+            disclosure.Unchecked += (_, _) => UpdateDisclosure();
             Container = container;
             Container.Child = new StackPanel
             {
                 Padding = new Thickness(16),
                 Spacing = 8,
-                Children = { heading, summary, details },
+                Children = { heading, summary, caption, unavailable, disclosure, details },
             };
         }
 
-        internal void Update(string value, IReadOnlyList<string> lines)
+        internal void Update(MetricSection section)
         {
-            summary.Visibility = string.IsNullOrWhiteSpace(value) ? Visibility.Collapsed : Visibility.Visible;
-            if (summary.Text != value) summary.Text = value;
+            summary.Visibility = section.Value.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+            caption.Visibility = section.Caption.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+            if (summary.Text != section.Value) summary.Text = section.Value;
+            if (caption.Text != section.Caption) caption.Text = section.Caption;
+            var lines = section.Details;
+            unavailable.Visibility = section.Value.Length == 0 && lines.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             while (details.Children.Count > lines.Count) details.Children.RemoveAt(details.Children.Count - 1);
             while (details.Children.Count < lines.Count)
             {
@@ -565,6 +636,16 @@ internal sealed class TrayInformationWindow : XamlWindow
                 var line = (TextBlock)details.Children[i];
                 if (line.Text != lines[i]) line.Text = lines[i];
             }
+            UpdateDisclosure();
+        }
+
+        private void UpdateDisclosure()
+        {
+            var hasDetails = details.Children.Count > 0;
+            var expanded = hasDetails && disclosure.IsChecked == true;
+            disclosure.Visibility = hasDetails ? Visibility.Visible : Visibility.Collapsed;
+            details.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
+            disclosureGlyph.Glyph = expanded ? "\uE70E" : "\uE70D";
         }
     }
 
@@ -579,11 +660,16 @@ internal sealed class TrayInformationWindow : XamlWindow
     private void OnAppWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
         if (TrayXamlApplication.IsExiting) return;
+        runnerPicker.SetActive(false);
         args.Cancel = true;
         sender.Hide();
     }
 
 
-    internal void CloseForApplicationExit() => Close();
+    internal void CloseForApplicationExit()
+    {
+        runnerPicker.SetActive(false);
+        Close();
+    }
 }
 #endif

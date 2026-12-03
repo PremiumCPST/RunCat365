@@ -617,5 +617,41 @@ namespace RunCat365.Properties {
                 return ResourceManager.GetString("Game_Play", resourceCulture);
             }
         }
+
+        internal static string Information_Details {
+            get {
+                return ResourceManager.GetString("Information_Details", resourceCulture);
+            }
+        }
+
+        internal static string Menu_PauseAnimation {
+            get {
+                return ResourceManager.GetString("Menu_PauseAnimation", resourceCulture);
+            }
+        }
+
+        internal static string Menu_ResumeAnimation {
+            get {
+                return ResourceManager.GetString("Menu_ResumeAnimation", resourceCulture);
+            }
+        }
+
+        internal static string Settings_UseRunner {
+            get {
+                return ResourceManager.GetString("Settings_UseRunner", resourceCulture);
+            }
+        }
+
+        internal static string Settings_RunnerPreviewUnavailable {
+            get {
+                return ResourceManager.GetString("Settings_RunnerPreviewUnavailable", resourceCulture);
+            }
+        }
+
+        internal static string Settings_CustomRunnerOption {
+            get {
+                return ResourceManager.GetString("Settings_CustomRunnerOption", resourceCulture);
+            }
+        }
     }
 }

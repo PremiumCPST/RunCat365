@@ -342,4 +342,22 @@
   <data name="Information_MetricUnavailable" xml:space="preserve">
     <value>暂无读数</value>
   </data>
+  <data name="Information_Details" xml:space="preserve">
+    <value>详细信息</value>
+  </data>
+  <data name="Menu_PauseAnimation" xml:space="preserve">
+    <value>暂停动画</value>
+  </data>
+  <data name="Menu_ResumeAnimation" xml:space="preserve">
+    <value>继续动画</value>
+  </data>
+  <data name="Settings_UseRunner" xml:space="preserve">
+    <value>使用此角色</value>
+  </data>
+  <data name="Settings_RunnerPreviewUnavailable" xml:space="preserve">
+    <value>无法预览。</value>
+  </data>
+  <data name="Settings_CustomRunnerOption" xml:space="preserve">
+    <value>{0}（自定义）</value>
+  </data>
 </root>

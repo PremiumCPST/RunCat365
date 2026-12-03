@@ -342,4 +342,22 @@
   <data name="Information_MetricUnavailable" xml:space="preserve">
     <value>Messwert nicht verfügbar</value>
   </data>
+  <data name="Information_Details" xml:space="preserve">
+    <value>Details</value>
+  </data>
+  <data name="Menu_PauseAnimation" xml:space="preserve">
+    <value>Animation anhalten</value>
+  </data>
+  <data name="Menu_ResumeAnimation" xml:space="preserve">
+    <value>Animation fortsetzen</value>
+  </data>
+  <data name="Settings_UseRunner" xml:space="preserve">
+    <value>Diesen Läufer verwenden</value>
+  </data>
+  <data name="Settings_RunnerPreviewUnavailable" xml:space="preserve">
+    <value>Vorschau nicht verfügbar.</value>
+  </data>
+  <data name="Settings_CustomRunnerOption" xml:space="preserve">
+    <value>{0} (benutzerdefiniert)</value>
+  </data>
 </root>

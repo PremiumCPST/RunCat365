@@ -342,4 +342,22 @@
   <data name="Information_MetricUnavailable" xml:space="preserve">
     <value>Medición no disponible</value>
   </data>
+  <data name="Information_Details" xml:space="preserve">
+    <value>Detalles</value>
+  </data>
+  <data name="Menu_PauseAnimation" xml:space="preserve">
+    <value>Pausar animación</value>
+  </data>
+  <data name="Menu_ResumeAnimation" xml:space="preserve">
+    <value>Reanudar animación</value>
+  </data>
+  <data name="Settings_UseRunner" xml:space="preserve">
+    <value>Usar este personaje</value>
+  </data>
+  <data name="Settings_RunnerPreviewUnavailable" xml:space="preserve">
+    <value>Vista previa no disponible.</value>
+  </data>
+  <data name="Settings_CustomRunnerOption" xml:space="preserve">
+    <value>{0} (personalizado)</value>
+  </data>
 </root>

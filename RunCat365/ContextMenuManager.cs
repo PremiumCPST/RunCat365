@@ -46,8 +46,10 @@ namespace RunCat365
             Action<Runner> setRunner,
             CustomRunnerRepository customRunnerRepository,
             Func<string?> getCustomRunnerName,
-            Action<string> applyCustomRunner,
+            Func<string, bool> applyCustomRunner,
             Action<string> onCustomRunnerDeleted,
+            Func<bool> getAnimationPaused,
+            Action<bool> setAnimationPaused,
             Func<Theme> getSystemTheme,
             Func<Theme> getSystemAppTheme,
             Func<Theme> getManualTheme,
@@ -67,6 +69,26 @@ namespace RunCat365
         {
             this.getSystemAppTheme = getSystemAppTheme;
             renderer = new ContextMenuRenderer(getSystemAppTheme());
+
+            bool ActivateRunner(Runner? selectedRunner, string? customName)
+            {
+                if (selectedRunner is Runner builtIn && customName is null && Enum.IsDefined(builtIn))
+                {
+                    setRunner(builtIn);
+                }
+                else if (selectedRunner is not null || customName is null || !applyCustomRunner(customName))
+                {
+                    return false;
+                }
+
+                var selected = getCustomRunnerName();
+                var selectionMatches = selectedRunner is Runner runner
+                    ? selected is null && getRunner() == runner
+                    : string.Equals(selected, customName, StringComparison.OrdinalIgnoreCase);
+                if (selectionMatches) RefreshRunnerSettings();
+                return selectionMatches;
+            }
+
             runnersMenu.SetupSubMenusFromEnum<Runner>(
                 r => r.GetLocalizedString(),
                 (parent, sender, e) =>
@@ -75,9 +97,8 @@ namespace RunCat365
                         parent,
                         sender,
                         (string? s, out Runner r) => Enum.TryParse(s, out r),
-                        r => setRunner(r)
+                        r => ActivateRunner(r, null)
                     );
-                    SetIcons(getSystemTheme(), getManualTheme(), getRunner());
                 },
                 r => getCustomRunnerName() is null && getRunner() == r
             );
@@ -86,7 +107,7 @@ namespace RunCat365
                 renderer.MenuText,
                 getRunner,
                 getCustomRunnerName,
-                applyCustomRunner
+                name => ActivateRunner(null, name)
             );
 
             var themeMenu = new CustomToolStripMenuItem(Strings.Menu_Theme);
@@ -103,7 +124,7 @@ namespace RunCat365
                     if (HasActiveCustomIcons)
                         RecolorActiveCustomIcons(getSystemTheme(), getManualTheme());
                     else
-                        SetIcons(getSystemTheme(), getManualTheme(), getRunner());
+                        SetIcons(getSystemTheme(), getManualTheme(), getRunner(), preserveFrame: true);
                 },
                 t => getManualTheme() == t
             );
@@ -171,10 +192,24 @@ namespace RunCat365
 
             var customRunnersMenu = new CustomToolStripMenuItem(Strings.Menu_CustomRunners);
             void OpenCustomRunners() => ShowOrActivateCustomRunnerWindow(
-                customRunnerRepository, onCustomRunnerDeleted,
+                customRunnerRepository,
+                name =>
+                {
+                    onCustomRunnerDeleted(name);
+                    RefreshRunnerSettings();
+                },
                 ResolveTheme(getSystemAppTheme(), getManualTheme())
             );
             customRunnersMenu.Click += (_, _) => OpenCustomRunners();
+
+            string AnimationCommandText() =>
+                getAnimationPaused() ? Strings.Menu_ResumeAnimation : Strings.Menu_PauseAnimation;
+            var animationMenu = new ToolStripMenuItem(AnimationCommandText());
+            animationMenu.Click += (_, _) =>
+            {
+                setAnimationPaused(!getAnimationPaused());
+                animationMenu.Text = AnimationCommandText();
+            };
 
             var endlessGameMenu = new CustomToolStripMenuItem(Strings.Menu_EndlessGame);
             endlessGameMenu.Click += (_, _) => ShowOrActivateGameWindow(ResolveTheme(getSystemAppTheme(), getManualTheme()));
@@ -209,7 +244,8 @@ namespace RunCat365
             }
 
             void OpenInformation() =>
-                ShowOrActivateInformationWindow(settings, openProjectPage, OpenCustomRunners, getManualTheme());
+                ShowOrActivateInformationWindow(settings, openProjectPage, OpenCustomRunners, getManualTheme(),
+                    customRunnerRepository, () => (getRunner(), getCustomRunnerName()), ActivateRunner);
 #else
             void OpenInformation() => ShowOrActivateInformationWindow(getManualTheme());
 #endif
@@ -221,6 +257,7 @@ namespace RunCat365
                 new ToolStripSeparator(),
                 runnersMenu,
                 customRunnersMenu,
+                animationMenu,
                 new ToolStripSeparator(),
                 settingsMenu,
                 informationMenu,
@@ -231,6 +268,7 @@ namespace RunCat365
             StyleMenu(contextMenuStrip, renderer);
             if (runnersMenu.DropDown is ToolStripDropDownMenu runnerDropDown)
                 runnerDropDown.ShowCheckMargin = true;
+            contextMenuStrip.Opening += (_, _) => animationMenu.Text = AnimationCommandText();
             contextMenuStrip.Opened += (_, _) => KeepContextMenuInWorkingArea(contextMenuStrip);
 
             SetIcons(getSystemTheme(), getManualTheme(), getRunner());
@@ -270,10 +308,13 @@ namespace RunCat365
 
 #if WINUI_TRAY_PROTOTYPE
         private void ShowOrActivateInformationWindow(
-            ToolStripMenuItem[] settings, Action openProjectPage, Action openCustomRunners, Theme manualTheme)
+            ToolStripMenuItem[] settings, Action openProjectPage, Action openCustomRunners, Theme manualTheme,
+            CustomRunnerRepository runnerRepository, Func<(Runner BuiltIn, string? Custom)> getSelectedRunner,
+            Func<Runner?, string?, bool> activateRunner)
         {
             informationWindow ??= new TrayInformationWindow(
-                settings, systemInfoText, openProjectPage, openCustomRunners, manualTheme);
+                settings, systemInfoText, openProjectPage, openCustomRunners, manualTheme,
+                runnerRepository, getSelectedRunner, activateRunner);
             informationWindow.RefreshSettings();
             informationWindow.ShowOrActivate();
         }
@@ -346,7 +387,20 @@ namespace RunCat365
 #endif
         }
 
-        internal void RefreshMotionPreference() => customRunnerForm?.RefreshMotionPreference();
+        internal void RefreshMotionPreference()
+        {
+            customRunnerForm?.RefreshMotionPreference();
+#if WINUI_TRAY_PROTOTYPE
+            informationWindow?.RefreshRunnerMotionPreference();
+#endif
+        }
+
+        private void RefreshRunnerSettings()
+        {
+#if WINUI_TRAY_PROTOTYPE
+            informationWindow?.RefreshSettings();
+#endif
+        }
 
         private static void HandleMenuItemSelection<T>(
             ToolStripMenuItem parentMenu,
@@ -444,7 +498,7 @@ namespace RunCat365
             return firstFrame?.Recolor(color);
         }
 
-        internal void SetIcons(Theme systemTheme, Theme manualTheme, Runner runner)
+        internal void SetIcons(Theme systemTheme, Theme manualTheme, Runner runner, bool preserveFrame = false)
         {
             ClearCustomRunnerSourceFrames();
 
@@ -460,7 +514,8 @@ namespace RunCat365
                     bitmaps.Add(bitmap);
                 }
             }
-            ReplaceIconList(bitmaps, ResolveTheme(systemTheme, manualTheme), enlargeCat: runner == Runner.Cat);
+            ReplaceIconList(bitmaps, ResolveTheme(systemTheme, manualTheme),
+                enlargeCat: runner == Runner.Cat, preserveFrame: preserveFrame);
         }
 
         internal void SetCustomIcons(List<Bitmap> frames, Theme systemTheme, Theme manualTheme)
@@ -473,46 +528,50 @@ namespace RunCat365
         internal void RecolorActiveCustomIcons(Theme systemTheme, Theme manualTheme)
         {
             if (customRunnerSourceFrames is null) return;
-            ReplaceIconList(customRunnerSourceFrames, ResolveTheme(systemTheme, manualTheme));
+            ReplaceIconList(customRunnerSourceFrames, ResolveTheme(systemTheme, manualTheme), preserveFrame: true);
         }
 
         internal bool HasActiveCustomIcons => customRunnerSourceFrames is not null;
 
-        private void ReplaceIconList(IList<Bitmap> frames, Theme theme, bool enlargeCat = false)
+        private void ReplaceIconList(IList<Bitmap> frames, Theme theme, bool enlargeCat = false, bool preserveFrame = false)
         {
             var highContrast = SystemInformation.HighContrast;
-            var color = highContrast ? SystemColors.WindowText : theme.GetContrastColor();
             var list = new List<Icon>(frames.Count);
             foreach (var sourceFrame in frames)
             {
-                using var enlarged = enlargeCat ? EnlargeCatFrame(sourceFrame) : null;
-                var frame = enlarged ?? sourceFrame;
-                if (theme == Theme.Light && !highContrast)
-                {
-                    list.Add(frame.ToIcon());
-                }
-                else
-                {
-                    using var recolored = frame.Recolor(color);
-                    list.Add(recolored.ToIcon());
-                }
+                list.Add(CreateTrayIcon(sourceFrame, theme, enlargeCat, highContrast));
             }
 
             List<Icon> oldIcons;
             lock (iconLock)
             {
                 oldIcons = new List<Icon>(icons);
+                var frameIndex = preserveFrame && notifyIcon.Icon is Icon displayed
+                    ? Math.Max(0, icons.IndexOf(displayed))
+                    : 0;
                 icons.Clear();
                 icons.AddRange(list);
                 current = 0;
                 if (icons.Count > 0)
                 {
-                    notifyIcon.Icon = icons[0];
-                    current = 1 % icons.Count;
+                    frameIndex = Math.Min(frameIndex, icons.Count - 1);
+                    notifyIcon.Icon = icons[frameIndex];
+                    current = (frameIndex + 1) % icons.Count;
                 }
             }
 
             foreach (var icon in oldIcons) icon.Dispose();
+        }
+
+        internal static Icon CreateTrayIcon(Bitmap sourceFrame, Theme theme, bool enlargeCat = false, bool highContrast = false)
+        {
+            using var enlarged = enlargeCat ? EnlargeCatFrame(sourceFrame) : null;
+            var frame = enlarged ?? sourceFrame;
+            if (theme == Theme.Light && !highContrast) return frame.ToIcon();
+
+            var color = highContrast ? SystemColors.WindowText : theme.GetContrastColor();
+            using var recolored = frame.Recolor(color);
+            return recolored.ToIcon();
         }
 
         private static Bitmap EnlargeCatFrame(Bitmap frame)
@@ -585,6 +644,7 @@ namespace RunCat365
                 customRunnerForm.FormClosed += (sender, e) =>
                 {
                     customRunnerForm = null;
+                    if (!disposed) RefreshRunnerSettings();
                 };
                 customRunnerForm.Show();
             }
