@@ -57,7 +57,7 @@ namespace RunCat365
                 Runner.Cat => 5,
                 Runner.Parrot => 10,
                 Runner.Horse => 14,
-                Runner.Shiba => 5,
+                Runner.Shiba => 8,
                 _ => 0,
             };
         }
