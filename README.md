@@ -29,6 +29,8 @@
 
 ## Installation
 
+The PremiumCPST fork offers a portable ZIP and an MSI installer for Windows x64. Download the packages from the [fork releases](https://github.com/PremiumCPST/RunCat365/releases). For the portable ZIP, extract the entire archive and open `RunCat 365.exe`.
+
 RunCat 365 is available for installation on the Microsoft Store.
 
 - Requirement: Windows 10 version 19041.0 or higher

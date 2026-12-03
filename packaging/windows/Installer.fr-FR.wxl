@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<WixLocalization xmlns="http://wixtoolset.org/schemas/v4/wxl" Culture="fr-FR">
+  <String Id="WelcomeDlgTitle" Value="{\WixUI_Font_Bigger}Installer [ProductName]" />
+  <String Id="WelcomeDlgDescription" Value="[ProductName] affiche l’activité du processeur dans la zone de notification. L’application sera installée pour votre compte Windows." />
+  <String Id="LicenseAgreementDlgTitle" Value="{\WixUI_Font_Title}Licence Apache 2.0" />
+  <String Id="LicenseAgreementDlgDescription" Value="Lisez la licence du projet [ProductName]." />
+  <String Id="InstallDirDlgDescription" Value="Conservez le dossier proposé ou choisissez-en un autre." />
+  <String Id="InstallDirDlgFolderLabel" Value="Dossier d’installation de [ProductName]" />
+  <String Id="VerifyReadyDlgInstallText" Value="Sélectionnez Installer pour commencer." />
+  <String Id="ExitDialogTitle" Value="{\WixUI_Font_Bigger}Opération terminée" />
+  <String Id="ExitDialogDescription" Value="Sélectionnez Terminer pour fermer la fenêtre." />
+</WixLocalization>

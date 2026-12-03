@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <Package Name="RunCat 365" Manufacturer="PremiumCPST" Version="$(var.Version)"
+           UpgradeCode="714B8F53-EBC8-4BB7-AC86-BFE46878A62B" Scope="perUser" Language="1036">
+    <MajorUpgrade Schedule="afterInstallInitialize" AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="Une version plus récente de RunCat 365 est déjà installée." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="mszip" />
+
+    <Property Id="INSTALLFOLDER" Secure="yes">
+      <RegistrySearch Id="PreviousInstallFolder" Root="HKCU"
+                      Key="Software\PremiumCPST\RunCat365\Installer" Name="InstallFolder"
+                      Type="raw" Bitness="always64" />
+    </Property>
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/PremiumCPST/RunCat365" />
+    <Property Id="ARPPRODUCTICON" Value="RunCat365.exe" />
+    <Icon Id="RunCat365.exe" SourceFile="$(var.AppIcon)" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="UserPrograms" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="RunCat 365" />
+      </Directory>
+    </StandardDirectory>
+
+    <Feature Id="RunCat365" Title="RunCat 365" Level="1">
+      <Files Directory="INSTALLFOLDER" Include="!(bindpath.Payload)\**">
+        <Exclude Files="!(bindpath.Payload)\**.pdb" />
+        <Exclude Files="!(bindpath.Payload)\LICENSE" />
+      </Files>
+      <Component Id="DistributionLicense" Directory="INSTALLFOLDER">
+        <File Source="$(var.DistributionLicense)" />
+      </Component>
+      <Component Id="StartMenuShortcut" Directory="ProgramMenuFolder">
+        <Shortcut Id="StartMenuRunCat365" Name="RunCat 365" Target="[INSTALLFOLDER]RunCat 365.exe"
+                  WorkingDirectory="INSTALLFOLDER" Icon="RunCat365.exe" />
+        <RegistryValue Root="HKCU" Key="Software\PremiumCPST\RunCat365\Installer"
+                       Name="InstallFolder" Value="[INSTALLFOLDER]" Type="string" KeyPath="yes" />
+      </Component>
+    </Feature>
+
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+    <WixVariable Id="WixUIBannerBmp" Value="$(var.ArtworkDirectory)\Banner.bmp" />
+    <WixVariable Id="WixUIDialogBmp" Value="$(var.ArtworkDirectory)\Dialog.bmp" />
+    <WixVariable Id="WixUILicenseRtf" Value="$(var.ArtworkDirectory)\License.rtf" />
+  </Package>
+</Wix>
