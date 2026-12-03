@@ -212,7 +212,8 @@ namespace RunCat365
 
         private void UserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
         {
-            if (closing || e.Category is not (UserPreferenceCategory.General or UserPreferenceCategory.Color or UserPreferenceCategory.VisualStyle)) return;
+            if (closing || e.Category is not (UserPreferenceCategory.General or UserPreferenceCategory.Color
+                or UserPreferenceCategory.VisualStyle or UserPreferenceCategory.Accessibility)) return;
             uiContext.Post(_ =>
             {
                 if (closing) return;
@@ -242,6 +243,7 @@ namespace RunCat365
         {
             animateTimer.Enabled = WindowsMotion.AnimationsEnabled;
             if (!animateTimer.Enabled) contextMenuManager.ResetFrame();
+            contextMenuManager.RefreshMotionPreference();
         }
 
         private static void OpenProjectPage()
@@ -329,19 +331,19 @@ namespace RunCat365
             contextMenuManager.AdvanceFrame();
         }
 
-        private string GetInfoDescription(CPUInfo cpuInfo, GPUInfo? gpuInfo, MemoryInfo memoryInfo, TemperatureInfo? temperatureInfo)
+        private string GetInfoDescription(CPUInfo? cpuInfo, GPUInfo? gpuInfo, MemoryInfo? memoryInfo, TemperatureInfo? temperatureInfo)
         {
             var baseDescription = speedSource switch
             {
-                SpeedSource.CPU => cpuInfo.GetDescription(),
-                SpeedSource.GPU => gpuInfo?.GetDescription() ?? "",
-                SpeedSource.Memory => memoryInfo.GetDescription(),
+                SpeedSource.CPU => cpuInfo?.GetDescription(),
+                SpeedSource.GPU => gpuInfo?.GetDescription(),
+                SpeedSource.Memory => memoryInfo?.GetDescription(),
                 SpeedSource.Global => $"{Strings.SystemInfo_Global}: {globalLoad:f0}%",
-                _ => "",
+                _ => null,
             };
 
-            var temperatureDescription = temperatureInfo?.GetDescription(temperatureUnit) ?? "";
-            return string.IsNullOrEmpty(temperatureDescription) ? baseDescription : $"{baseDescription}\n{temperatureDescription}";
+            var temperatureDescription = temperatureInfo?.GetDescription(temperatureUnit);
+            return string.Join("\n", new[] { baseDescription, temperatureDescription }.Where(text => !string.IsNullOrEmpty(text)));
         }
 
         private int CalculateInterval(CPUInfo cpuInfo, GPUInfo? gpuInfo, MemoryInfo memoryInfo)
@@ -360,34 +362,37 @@ namespace RunCat365
 
         private int FetchSystemInfo()
         {
-            var cpuInfo = cpuRepository.Get();
+            var cpuInfo = cpuRepository.IsAvailable ? cpuRepository.Get() : (CPUInfo?)null;
             var gpuInfo = gpuRepository.Get();
-            var memoryInfo = memoryRepository.Get();
+            var memoryInfo = memoryRepository.HasFreshReading ? memoryRepository.Get() : (MemoryInfo?)null;
             var temperatureInfo = temperatureRepository.Get();
             var storageInfo = storageRepository.Get();
             var networkInfo = networkRepository.Get();
 
             contextMenuManager.SetNotifyIconText(GetInfoDescription(cpuInfo, gpuInfo, memoryInfo, temperatureInfo));
 
-            var systemInfoValues = new List<string>();
-            systemInfoValues.AddRange(cpuInfo.GenerateIndicator());
-            if (gpuInfo.HasValue)
-            {
-                systemInfoValues.AddRange(gpuInfo.Value.GenerateIndicator());
-            }
-            systemInfoValues.AddRange(memoryInfo.GenerateIndicator());
-            if (temperatureInfo.HasValue)
-            {
-                systemInfoValues.AddRange(temperatureInfo.Value.GenerateIndicator(temperatureUnit));
-            }
-            systemInfoValues.AddRange(storageInfo.GenerateIndicator());
-            if (networkInfo.HasValue)
-            {
-                systemInfoValues.AddRange(networkInfo.Value.GenerateIndicator());
-            }
-            contextMenuManager.SetSystemInfoText(string.Join("\n", [.. systemInfoValues]));
+            contextMenuManager.SetSystemInfoText(FormatSystemInfo(cpuInfo, gpuInfo, memoryInfo, temperatureInfo, storageInfo, networkInfo, temperatureUnit));
 
-            return CalculateInterval(cpuInfo, gpuInfo, memoryInfo);
+            return CalculateInterval(cpuInfo.GetValueOrDefault(), gpuInfo, memoryInfo.GetValueOrDefault());
+        }
+
+        private static string FormatSystemInfo(CPUInfo? cpuInfo, GPUInfo? gpuInfo, MemoryInfo? memoryInfo,
+            TemperatureInfo? temperatureInfo, List<StorageInfo> storageInfo, NetworkInfo? networkInfo,
+            TemperatureUnit temperatureUnit)
+        {
+            static List<string> Unavailable(string title) =>
+                [$"{title}:", TreeFormatter.CreateNode(Strings.Information_MetricUnavailable, true)];
+
+            string[] lines =
+            [
+                .. (cpuInfo?.GenerateIndicator() ?? Unavailable(Strings.SystemInfo_CPU)),
+                .. (gpuInfo?.GenerateIndicator() ?? Unavailable(Strings.SystemInfo_GPU)),
+                .. (memoryInfo?.GenerateIndicator() ?? Unavailable(Strings.SystemInfo_Memory)),
+                .. (temperatureInfo?.GenerateIndicator(temperatureUnit) ?? Unavailable(Strings.SystemInfo_Temperature)),
+                .. (storageInfo.Count > 0 ? storageInfo.GenerateIndicator() : Unavailable(Strings.SystemInfo_Storage)),
+                .. (networkInfo?.GenerateIndicator() ?? Unavailable(Strings.SystemInfo_Network)),
+            ];
+            return string.Join("\n", lines);
         }
 
         private async void FetchTick(object? sender, EventArgs e)

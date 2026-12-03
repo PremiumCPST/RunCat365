@@ -328,11 +328,14 @@ namespace RunCat365
         {
             var systemAppTheme = getSystemAppTheme();
             renderer.SystemAppTheme = systemAppTheme;
+            var windowTheme = ResolveTheme(systemAppTheme, manualTheme);
+            endlessGameForm?.ApplyTheme(windowTheme);
+            customRunnerForm?.ApplyTheme(windowTheme);
 #if WINUI_TRAY_PROTOTYPE
             informationWindow?.ApplyTheme(manualTheme);
 #else
             if (informationWindow is null || informationText is null) return;
-            var dark = ResolveTheme(systemAppTheme, manualTheme) == Theme.Dark;
+            var dark = windowTheme == Theme.Dark;
             var highContrast = SystemInformation.HighContrast;
             informationWindow.BackColor = highContrast ? SystemColors.Control
                 : dark ? Color.FromArgb(32, 32, 32) : Color.FromArgb(243, 243, 243);
@@ -342,6 +345,8 @@ namespace RunCat365
                 : dark ? Color.WhiteSmoke : Color.FromArgb(26, 26, 26);
 #endif
         }
+
+        internal void RefreshMotionPreference() => customRunnerForm?.RefreshMotionPreference();
 
         private static void HandleMenuItemSelection<T>(
             ToolStripMenuItem parentMenu,

@@ -570,6 +570,12 @@ namespace RunCat365.Properties {
             }
         }
 
+        internal static string Information_MetricUnavailable {
+            get {
+                return ResourceManager.GetString("Information_MetricUnavailable", resourceCulture);
+            }
+        }
+
         internal static string Information_Unavailable {
             get {
                 return ResourceManager.GetString("Information_Unavailable", resourceCulture);

@@ -339,4 +339,7 @@
   <data name="Game_Play" xml:space="preserve">
     <value>開始遊戲</value>
   </data>
+  <data name="Information_MetricUnavailable" xml:space="preserve">
+    <value>暫無讀數</value>
+  </data>
 </root>

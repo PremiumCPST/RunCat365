@@ -339,4 +339,7 @@
   <data name="Game_Play" xml:space="preserve">
     <value>Jugar</value>
   </data>
+  <data name="Information_MetricUnavailable" xml:space="preserve">
+    <value>Medición no disponible</value>
+  </data>
 </root>

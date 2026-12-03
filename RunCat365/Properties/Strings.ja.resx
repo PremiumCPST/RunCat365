@@ -339,4 +339,7 @@
   <data name="Game_Play" xml:space="preserve">
     <value>プレイ</value>
   </data>
+  <data name="Information_MetricUnavailable" xml:space="preserve">
+    <value>測定値を取得できません</value>
+  </data>
 </root>

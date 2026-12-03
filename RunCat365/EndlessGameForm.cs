@@ -29,8 +29,7 @@ namespace RunCat365
         private static readonly Rectangle ScoreBounds = new(432, 10, 152, 40);
         private static readonly Rectangle StatusBounds = new(76, 61, 448, 132);
         private readonly FormsTimer timer;
-        private readonly Theme systemTheme;
-        private readonly GamePalette palette;
+        private GamePalette palette = null!;
         private readonly Font headingFont;
         private readonly Font bodyFont;
         private readonly Label scoreLabel = new();
@@ -49,11 +48,8 @@ namespace RunCat365
         private bool isJumpRequested = false;
         private readonly bool isAutoPlay = false;
 
-        internal EndlessGameForm(Theme systemTheme)
+        internal EndlessGameForm(Theme theme)
         {
-            this.systemTheme = systemTheme;
-            palette = new GamePalette(systemTheme, SystemInformation.HighContrast);
-
             DoubleBuffered = true;
             AutoScaleDimensions = new SizeF(96, 96);
             AutoScaleMode = AutoScaleMode.Dpi;
@@ -65,43 +61,12 @@ namespace RunCat365
             AccessibleName = Strings.Window_EndlessGame;
             AccessibleRole = AccessibleRole.Window;
             Icon = Resources.AppIcon;
-            BackColor = palette.Background;
-            ForeColor = palette.Foreground;
             var language = SupportedLanguageExtension.GetCurrentLanguage();
             var fontFamily = language.IsFullWidth() ? language.GetFontName() : "Segoe UI";
             headingFont = new Font(fontFamily, 14, FontStyle.Bold);
             bodyFont = new Font(fontFamily, 10);
 
-            var rm = Resources.ResourceManager;
-            var rs = rm.GetResourceSet(CultureInfo.CurrentUICulture, true, true);
-            if (rs is not null)
-            {
-                var catRegex = new Regex(@"^cat_.*_.*$");
-                var color = palette.SpriteColor;
-                foreach (DictionaryEntry entry in rs)
-                {
-                    var key = entry.Key.ToString();
-                    if (string.IsNullOrEmpty(key)) continue;
-
-                    if (catRegex.IsMatch(key))
-                    {
-                        if (entry.Value is Bitmap icon)
-                        {
-                            catIcons.Add(key, systemTheme == Theme.Light && !palette.HighContrast ? new Bitmap(icon) : icon.Recolor(color));
-                        }
-                    }
-                    else if (key.StartsWith("road"))
-                    {
-                        if (entry.Value is Bitmap icon)
-                        {
-                            roadIcons.Add(key, systemTheme == Theme.Light && !palette.HighContrast ? new Bitmap(icon) : icon.Recolor(color));
-                        }
-                    }
-                }
-            }
-
             Paint += RenderScene;
-
             KeyDown += HandleKeyDown;
             MouseDown += (_, e) =>
             {
@@ -116,7 +81,63 @@ namespace RunCat365
 
             InitializeGameControls();
             Initialize();
+            ApplyTheme(theme);
             UpdateGameControls();
+        }
+
+        internal void ApplyTheme(Theme theme)
+        {
+            var nextPalette = new GamePalette(theme, SystemInformation.HighContrast);
+            if (palette is null || nextPalette.SpriteColor != palette.SpriteColor)
+            {
+                ClearSprites();
+                LoadSprites(nextPalette.SpriteColor);
+            }
+            palette = nextPalette;
+            BackColor = palette.Background;
+            ForeColor = palette.Foreground;
+            playButton.FlatAppearance.BorderColor = palette.Border;
+            playButton.BackColor = palette.ScoreSurface;
+            Invalidate(invalidateChildren: true);
+        }
+
+        private void LoadSprites(Color? spriteColor)
+        {
+            var rm = Resources.ResourceManager;
+            var rs = rm.GetResourceSet(CultureInfo.CurrentUICulture, true, true);
+            if (rs is not null)
+            {
+                var catRegex = new Regex(@"^cat_.*_.*$");
+                foreach (DictionaryEntry entry in rs)
+                {
+                    var key = entry.Key.ToString();
+                    if (string.IsNullOrEmpty(key)) continue;
+
+                    if (catRegex.IsMatch(key))
+                    {
+                        if (entry.Value is Bitmap icon)
+                        {
+                            catIcons.Add(key, spriteColor is Color color ? icon.Recolor(color) : new Bitmap(icon));
+                        }
+                    }
+                    else if (key.StartsWith("road"))
+                    {
+                        if (entry.Value is Bitmap icon)
+                        {
+                            roadIcons.Add(key, spriteColor is Color color ? icon.Recolor(color) : new Bitmap(icon));
+                        }
+                    }
+                }
+            }
+
+        }
+
+        private void ClearSprites()
+        {
+            foreach (var bitmap in catIcons.Values) bitmap.Dispose();
+            foreach (var bitmap in roadIcons.Values) bitmap.Dispose();
+            catIcons.Clear();
+            roadIcons.Clear();
         }
 
         private void InitializeGameControls()
@@ -140,8 +161,6 @@ namespace RunCat365
             playButton.Text = Strings.Game_Play;
             playButton.Font = bodyFont;
             playButton.FlatStyle = FlatStyle.Flat;
-            playButton.FlatAppearance.BorderColor = palette.Border;
-            playButton.BackColor = palette.ScoreSurface;
             playButton.Click += (_, _) => RequestAction();
 
             Controls.AddRange([scoreLabel, statusLabel, instructions, playButton]);
@@ -199,10 +218,7 @@ namespace RunCat365
             timer.Dispose();
             headingFont.Dispose();
             bodyFont.Dispose();
-            foreach (var bitmap in catIcons.Values) bitmap.Dispose();
-            foreach (var bitmap in roadIcons.Values) bitmap.Dispose();
-            catIcons.Clear();
-            roadIcons.Clear();
+            ClearSprites();
         }
 
         private void Initialize()
@@ -422,7 +438,7 @@ namespace RunCat365
                     ? Color.FromArgb(32, 32, 32) : Color.FromArgb(247, 248, 250);
                 Foreground = highContrast ? SystemColors.WindowText : dark
                     ? Color.FromArgb(244, 244, 244) : Color.FromArgb(32, 32, 32);
-                SpriteColor = highContrast ? SystemColors.WindowText : dark ? Color.White : Color.Black;
+                SpriteColor = highContrast ? Color.FromArgb(SystemColors.WindowText.ToArgb()) : dark ? Color.White : null;
                 Border = highContrast ? SystemColors.WindowText : dark
                     ? Color.FromArgb(92, 92, 92) : Color.FromArgb(205, 210, 216);
                 ScoreSurface = highContrast ? SystemColors.Window : dark
@@ -434,7 +450,7 @@ namespace RunCat365
             internal bool HighContrast { get; }
             internal Color Background { get; }
             internal Color Foreground { get; }
-            internal Color SpriteColor { get; }
+            internal Color? SpriteColor { get; }
             internal Color Border { get; }
             internal Color ScoreSurface { get; }
             internal Color StatusSurface { get; }

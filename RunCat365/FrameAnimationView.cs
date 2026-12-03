@@ -55,6 +55,7 @@ namespace RunCat365
 
         internal void RefreshMotionPreference()
         {
+            if (Disposing || IsDisposed) return;
             timer.Enabled = Visible && frames.Count > 1 && WindowsMotion.AnimationsEnabled;
         }
 
@@ -66,7 +67,7 @@ namespace RunCat365
 
         private void AdvanceFrame(object? sender, EventArgs e)
         {
-            if (!WindowsMotion.AnimationsEnabled)
+            if (frames.Count < 2 || !WindowsMotion.AnimationsEnabled)
             {
                 timer.Stop();
                 return;
@@ -80,7 +81,8 @@ namespace RunCat365
             e.Graphics.Clear(BackColor);
             if (frames.Count == 0 || currentFrame >= frames.Count) return;
 
-            DrawFrame(e.Graphics, frames[currentFrame], Rectangle.Inflate(ClientRectangle, -4, -4));
+            var inset = LogicalToDeviceUnits(4);
+            DrawFrame(e.Graphics, frames[currentFrame], Rectangle.Inflate(ClientRectangle, -inset, -inset));
         }
 
         internal static void DrawFrame(Graphics graphics, Image frame, Rectangle bounds)

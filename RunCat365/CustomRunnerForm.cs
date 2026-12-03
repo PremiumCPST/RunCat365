@@ -26,10 +26,13 @@ namespace RunCat365
 
         private readonly CustomRunnerRepository repository;
         private readonly Action<string> onCustomRunnerDeleted;
-        private readonly Palette palette;
         private readonly Font bodyFont;
         private readonly Font headingFont;
         private readonly ContextMenuStrip frameMenu = new();
+        private readonly ContextMenuRenderer frameMenuRenderer = new(Theme.Light);
+        private readonly List<Label> secondaryLabels = [];
+        private Palette palette = null!;
+        private Panel separator = null!;
         private ListBox runnerListBox = null!;
         private TextBox nameTextBox = null!;
         private Label framesCaption = null!;
@@ -55,7 +58,6 @@ namespace RunCat365
         {
             this.repository = repository;
             this.onCustomRunnerDeleted = onCustomRunnerDeleted;
-            palette = new Palette(theme, SystemInformation.HighContrast);
             var language = SupportedLanguageExtension.GetCurrentLanguage();
             bodyFont = new Font(language.IsFullWidth() ? language.GetFontName() : "Segoe UI", 10F);
             headingFont = new Font(bodyFont, FontStyle.Bold);
@@ -67,7 +69,47 @@ namespace RunCat365
             FitWindowToContent();
 
             RefreshRunnerList();
+            ApplyTheme(theme);
+        }
+
+        internal void RefreshMotionPreference()
+        {
+            previewView.RefreshMotionPreference();
             ValidateFormState();
+        }
+
+        internal void ApplyTheme(Theme theme)
+        {
+            var previousSpriteColor = palette?.SpriteColor;
+            palette = new Palette(theme, SystemInformation.HighContrast);
+            BackColor = palette.FormBackground;
+            ForeColor = palette.TextPrimary;
+            separator.BackColor = palette.BorderAccent;
+            runnerListBox.BackColor = palette.ControlBackground;
+            runnerListBox.ForeColor = palette.TextPrimary;
+            nameTextBox.BackColor = palette.ControlBackground;
+            nameTextBox.ForeColor = palette.TextPrimary;
+            framePanel.BackColor = palette.FramePanelBackground;
+            previewView.BackColor = palette.ControlBackground;
+            speedSlider.BackColor = palette.FormBackground;
+            foreach (var label in secondaryLabels) label.ForeColor = palette.TextSecondary;
+            StyleActionButton(deleteButton, primary: false);
+            StyleActionButton(addFramesButton, primary: false);
+            StyleActionButton(removeFrameButton, primary: false);
+            StyleActionButton(saveButton, primary: true);
+
+            frameMenuRenderer.SystemAppTheme = theme;
+            frameMenu.Invalidate();
+            for (var index = 0; index < recoloredFrames.Count; index++)
+            {
+                var previous = recoloredFrames[index];
+                var current = previousSpriteColor == palette.SpriteColor ? previous : RenderFrame(pendingFrames[index]);
+                recoloredFrames[index] = current;
+                ((FrameTile)framePanel.Controls[index]).StyleFrame(current, palette);
+                if (previous != current) previous.Dispose();
+            }
+            RefreshMotionPreference();
+            previewView.Invalidate();
         }
 
         private void FitWindowToContent()
@@ -104,15 +146,13 @@ namespace RunCat365
             AutoScaleMode = AutoScaleMode.Dpi;
             AutoScroll = true;
             Font = bodyFont;
-            BackColor = palette.FormBackground;
-            ForeColor = palette.TextPrimary;
             Padding = new Padding(20);
         }
 
         private void InitializeControls()
         {
             var listColumn = BuildListColumn();
-            var separator = BuildVerticalSeparator();
+            separator = BuildVerticalSeparator();
             var editorColumn = BuildEditorColumn();
 
             var root = new TableLayoutPanel
@@ -137,15 +177,13 @@ namespace RunCat365
 
         private TableLayoutPanel BuildListColumn()
         {
-            var listLabel = CreateLabel(Strings.CustomRunner_AddedRunners, palette.TextPrimary, heading: true);
+            var listLabel = CreateLabel(Strings.CustomRunner_AddedRunners, heading: true);
             listLabel.Margin = new Padding(0, 0, 0, 4);
 
             runnerListBox = new ListBox
             {
                 AccessibleName = listLabel.Text,
                 MinimumSize = new Size(184, 160),
-                BackColor = palette.ControlBackground,
-                ForeColor = palette.TextPrimary,
                 BorderStyle = BorderStyle.FixedSingle,
                 IntegralHeight = false,
                 Dock = DockStyle.Fill,
@@ -175,31 +213,31 @@ namespace RunCat365
             return column;
         }
 
-        private Panel BuildVerticalSeparator()
+        private static Panel BuildVerticalSeparator()
         {
             return new Panel
             {
                 Width = 1,
-                BackColor = palette.BorderAccent,
                 Anchor = AnchorStyles.Top | AnchorStyles.Bottom,
                 Margin = new Padding(12, 0, 12, 0)
             };
         }
 
-        private Label CreateLabel(string text, Color foreColor, bool heading = false)
+        private Label CreateLabel(string text, bool heading = false, bool secondary = false)
         {
-            return new Label
+            var label = new Label
             {
                 Text = text,
                 AutoSize = true,
-                Font = heading ? headingFont : bodyFont,
-                ForeColor = foreColor
+                Font = heading ? headingFont : bodyFont
             };
+            if (secondary) secondaryLabels.Add(label);
+            return label;
         }
 
         private TableLayoutPanel BuildEditorColumn()
         {
-            var nameLabel = CreateLabel(Strings.CustomRunner_Name, palette.TextPrimary);
+            var nameLabel = CreateLabel(Strings.CustomRunner_Name);
             nameLabel.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             nameLabel.TextAlign = ContentAlignment.MiddleRight;
             nameLabel.Margin = new Padding(0, 6, 12, 8);
@@ -208,23 +246,23 @@ namespace RunCat365
             {
                 AccessibleName = nameLabel.Text,
                 MinimumSize = new Size(280, 24),
-                BackColor = palette.ControlBackground,
-                ForeColor = palette.TextPrimary,
                 BorderStyle = BorderStyle.FixedSingle,
                 MaxLength = RUNNER_NAME_MAX_LENGTH,
                 Anchor = AnchorStyles.Left | AnchorStyles.Right,
                 Margin = new Padding(0, 0, 0, 8)
             };
 
-            var requirementsCaption = CreateLabel(Strings.CustomRunner_RequirementsLabel, palette.TextSecondary);
+            var requirementsCaption = CreateLabel(Strings.CustomRunner_RequirementsLabel, secondary: true);
             requirementsCaption.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             requirementsCaption.TextAlign = ContentAlignment.MiddleRight;
             requirementsCaption.Margin = new Padding(0, 0, 12, 8);
 
-            var requirementsContent = CreateLabel(Strings.CustomRunner_Requirements, palette.TextSecondary);
+            var requirementsContent = CreateLabel(Strings.CustomRunner_Requirements, secondary: true);
             requirementsContent.Margin = new Padding(0, 0, 0, 8);
 
-            framesCaption = CreateLabel(Strings.CustomRunner_FramesLabel, palette.TextPrimary, heading: true);
+            framesCaption = CreateLabel(Strings.CustomRunner_FramesLabel, heading: true);
+            framesCaption.Text = $"{Strings.CustomRunner_FramesLabel} {CustomRunnerRepository.MAX_FRAME_COUNT}";
+            framesCaption.MinimumSize = framesCaption.PreferredSize;
             framesCaption.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             framesCaption.TextAlign = ContentAlignment.MiddleRight;
             framesCaption.Margin = new Padding(0, 0, 12, 8);
@@ -233,7 +271,7 @@ namespace RunCat365
             framesArea.Margin = new Padding(0, 0, 0, 8);
             framesArea.Anchor = AnchorStyles.Left | AnchorStyles.Right;
 
-            var previewCaption = CreateLabel(Strings.CustomRunner_Preview, palette.TextPrimary, heading: true);
+            var previewCaption = CreateLabel(Strings.CustomRunner_Preview, heading: true);
             previewCaption.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             previewCaption.TextAlign = ContentAlignment.MiddleRight;
             previewCaption.Margin = new Padding(0, 0, 12, 8);
@@ -280,7 +318,6 @@ namespace RunCat365
                 Size = new Size(350, 232),
                 MinimumSize = new Size(350, 232),
                 AutoScroll = true,
-                BackColor = palette.FramePanelBackground,
                 BorderStyle = BorderStyle.FixedSingle,
                 WrapContents = true,
                 AllowDrop = true,
@@ -336,13 +373,12 @@ namespace RunCat365
                 AccessibleName = Strings.CustomRunner_Preview,
                 AccessibleRole = AccessibleRole.Graphic,
                 Size = new Size(64, 64),
-                BackColor = palette.ControlBackground,
                 FrameIntervalMs = PREVIEW_INITIAL_INTERVAL_MS,
                 Anchor = AnchorStyles.None,
                 Margin = new Padding(0, 0, 12, 0)
             };
 
-            var speedLabel = CreateLabel(Strings.CustomRunner_PreviewSpeed, palette.TextSecondary);
+            var speedLabel = CreateLabel(Strings.CustomRunner_PreviewSpeed, secondary: true);
             speedLabel.Anchor = AnchorStyles.Left | AnchorStyles.Bottom;
             speedLabel.Margin = new Padding(0);
             speedSlider = new TrackBar
@@ -354,7 +390,6 @@ namespace RunCat365
                 Maximum = 10,
                 Value = 5,
                 TickStyle = TickStyle.None,
-                BackColor = palette.FormBackground,
                 Anchor = AnchorStyles.Left | AnchorStyles.Right,
                 Margin = new Padding(0)
             };
@@ -401,6 +436,8 @@ namespace RunCat365
             var keyNames = new KeysConverter();
             moveEarlier.ShortcutKeyDisplayString = keyNames.ConvertToString(Keys.Control | Keys.Left)!;
             moveLater.ShortcutKeyDisplayString = keyNames.ConvertToString(Keys.Control | Keys.Right)!;
+            frameMenu.Renderer = frameMenuRenderer;
+            frameMenu.HandleCreated += (_, _) => NativeMenuWindowStyler.ApplyRoundedMenuCorners(frameMenu.Handle);
             frameMenu.Items.AddRange([moveEarlier, moveLater]);
             frameMenu.Opening += (_, _) =>
             {
@@ -411,7 +448,7 @@ namespace RunCat365
 
         private Button CreateActionButton(string text, bool primary = false, bool initiallyEnabled = true)
         {
-            var button = new Button
+            return new Button
             {
                 Text = text,
                 AutoSize = true,
@@ -419,20 +456,22 @@ namespace RunCat365
                 MinimumSize = new Size(80, 32),
                 Padding = new Padding(12, 3, 12, 3),
                 FlatStyle = FlatStyle.Flat,
-                BackColor = primary ? palette.AccentBlue : palette.ButtonBackground,
-                ForeColor = primary ? palette.AccentText : palette.TextPrimary,
                 Font = primary ? headingFont : bodyFont,
                 Enabled = initiallyEnabled
             };
+        }
+
+        private void StyleActionButton(Button button, bool primary)
+        {
+            button.BackColor = primary ? palette.AccentBlue : palette.ButtonBackground;
+            button.ForeColor = primary ? palette.AccentText : palette.TextPrimary;
             button.FlatAppearance.BorderColor = primary ? palette.AccentBlue : palette.BorderAccent;
-            return button;
         }
 
         protected override void OnActivated(EventArgs e)
         {
             base.OnActivated(e);
-            previewView.RefreshMotionPreference();
-            ValidateFormState();
+            RefreshMotionPreference();
         }
 
         protected override void Dispose(bool disposing)
@@ -530,13 +569,16 @@ namespace RunCat365
             recoloredFrames.Clear();
             foreach (var frame in pendingFrames)
             {
-                recoloredFrames.Add(palette.SpriteColor is Color color ? frame.Recolor(color) : new Bitmap(frame));
+                recoloredFrames.Add(RenderFrame(frame));
             }
             if (pendingFrames.Count <= selectedFrameIndex)
             {
                 selectedFrameIndex = pendingFrames.Count - 1;
             }
         }
+
+        private Bitmap RenderFrame(Bitmap frame) =>
+            palette.SpriteColor is Color color ? frame.Recolor(color) : new Bitmap(frame);
 
         private void RebuildFrameGrid()
         {
@@ -563,7 +605,7 @@ namespace RunCat365
         private FrameTile CreateFrameTile(int frameIndex)
         {
             var number = (frameIndex + 1).ToString();
-            var tile = new FrameTile(recoloredFrames[frameIndex], palette.ControlBackground)
+            var tile = new FrameTile
             {
                 Appearance = Appearance.Button,
                 AccessibleName = $"{Strings.CustomRunner_FramesLabel} {number}",
@@ -573,13 +615,10 @@ namespace RunCat365
                 Margin = new Padding(LogicalToDeviceUnits(4)),
                 FlatStyle = FlatStyle.Flat,
                 Checked = frameIndex == selectedFrameIndex,
-                ForeColor = frameIndex == selectedFrameIndex ? palette.SelectionText : palette.TextPrimary,
-                BackColor = palette.ControlBackground,
                 Cursor = Cursors.SizeAll,
                 ContextMenuStrip = frameMenu
             };
-            tile.FlatAppearance.BorderColor = palette.BorderAccent;
-            tile.FlatAppearance.CheckedBackColor = palette.SelectionHighlight;
+            tile.StyleFrame(recoloredFrames[frameIndex], palette);
             tile.CheckedChanged += (_, _) =>
             {
                 tile.ForeColor = tile.Checked ? palette.SelectionText : palette.TextPrimary;
@@ -813,7 +852,7 @@ namespace RunCat365
                 SelectionHighlight = highContrast ? SystemColors.Highlight : dark
                     ? Color.FromArgb(58, 76, 98) : Color.FromArgb(214, 232, 250);
                 SelectionText = highContrast ? SystemColors.HighlightText : TextPrimary;
-                SpriteColor = highContrast ? SystemColors.WindowText : dark ? Color.White : null;
+                SpriteColor = highContrast ? Color.FromArgb(SystemColors.WindowText.ToArgb()) : dark ? Color.White : null;
                 AccentBlue = highContrast ? SystemColors.Highlight : dark
                     ? Color.FromArgb(120, 188, 242) : Color.FromArgb(0, 95, 184);
                 AccentText = highContrast ? SystemColors.HighlightText : dark ? Color.Black : Color.White;
@@ -833,15 +872,27 @@ namespace RunCat365
             internal Color AccentText { get; }
         }
 
-        private sealed class FrameTile(Bitmap frame, Color canvas) : RadioButton
+        private sealed class FrameTile : RadioButton
         {
+            private Bitmap frame = null!;
+
+            internal void StyleFrame(Bitmap image, Palette palette)
+            {
+                frame = image;
+                BackColor = palette.ControlBackground;
+                ForeColor = Checked ? palette.SelectionText : palette.TextPrimary;
+                FlatAppearance.BorderColor = palette.BorderAccent;
+                FlatAppearance.CheckedBackColor = palette.SelectionHighlight;
+                Invalidate();
+            }
+
             protected override void OnPaint(PaintEventArgs e)
             {
                 base.OnPaint(e);
                 var inset = LogicalToDeviceUnits(8);
                 var bounds = Rectangle.Inflate(ClientRectangle, -inset, -inset);
                 bounds.Height -= Font.Height;
-                using var brush = new SolidBrush(canvas);
+                using var brush = new SolidBrush(BackColor);
                 e.Graphics.FillRectangle(brush, bounds);
                 FrameAnimationView.DrawFrame(e.Graphics, frame, bounds);
             }
